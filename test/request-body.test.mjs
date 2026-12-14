@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readJson,RequestBodyError} from '../src/request-body.mjs';
+import {createServer,request,Agent} from 'node:http';
 
 function request({type='application/json',length,parts=[]}={}){
  let resumed=false,read=0;
@@ -42,4 +43,27 @@ test('invalid content length and invalid parser limits fail closed',async()=>{
  const f=request({length:'2.5',parts:['{}']});
  await assert.rejects(readJson(f.req),e=>e.code==='INVALID_CONTENT_LENGTH'&&e.status===400);
  await assert.rejects(readJson(request().req,0),/INVALID_BODY_LIMIT/);
+});
+
+test('native HTTP drains an oversized chunked body and reuses the same keep-alive socket',{timeout:8000},async t=>{
+ const server=createServer(async(req,res)=>{
+  if(req.url==='/health'){res.writeHead(200);res.end('ok');return;}
+  try{await readJson(req,4096);res.writeHead(200);res.end('accepted');}
+  catch(e){res.writeHead(e.status??500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:e.code??'INTERNAL_ERROR'}));}
+ });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ const agent=new Agent({keepAlive:true,maxSockets:1});
+ t.after(async()=>{agent.destroy();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+ function send(path,chunks){
+  return new Promise((resolve,reject)=>{
+   const req=request({host:'127.0.0.1',port:server.address().port,path,method:chunks?'POST':'GET',agent,headers:chunks?{'Content-Type':'application/json','Transfer-Encoding':'chunked'}:{}},res=>{
+    let body='';res.setEncoding('utf8');res.on('data',part=>body+=part);res.on('end',()=>resolve({status:res.statusCode,body,remotePort:req.socket.remotePort}));
+   });
+   req.on('error',reject);for(const chunk of chunks??[])req.write(chunk);req.end();
+  });
+ }
+ const rejected=await send('/large',['{"name":"','x'.repeat(3000),'y'.repeat(3000),'"}']);
+ assert.equal(rejected.status,413);assert.deepEqual(JSON.parse(rejected.body),{error:'BODY_TOO_LARGE'});
+ const healthy=await send('/health');
+ assert.equal(healthy.status,200);assert.equal(rejected.remotePort,healthy.remotePort);
 });
