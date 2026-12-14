@@ -314,3 +314,10 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 
 - Replaced unbounded manifest `readFile` with a no-follow file handle, pre-allocation 2 MB size check and bounded positional reads; file identity/size/timestamps are rechecked after reading. Missing evidence directories and artifact directories now return stable error codes.
 - Added native tests for manifest symlink rejection and oversized manifest rejection. These tests are committed but not executed without the complete Node checkout.
+
+
+## Final stage 49 validation note
+
+- The final changed JavaScript syntax set was rechecked: 11/11 modules, CLIs and test files parse successfully in the connector runtime. Focused evidence manifest, task coverage and topology checks from the preceding validation remain 8/8.
+- Stage 49 adds one native test covering symlinked manifest and oversized manifest rejection. Declared new tests since the 0.38.0-dev baseline are now 17; estimated total 365 root / 368 including optional packages. Counts are not full-suite pass totals.
+- No native Node test, filesystem hash run, HTTP integration, Playwright browser run or real device run is claimed in this session.
