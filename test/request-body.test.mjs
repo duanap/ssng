@@ -104,3 +104,29 @@ test('invalid UTF-8 byte sequences and a UTF-8 BOM are rejected as invalid JSON'
   await assert.rejects(readJson(req),e=>e instanceof RequestBodyError&&e.code==='INVALID_JSON'&&e.status===400);
  }
 });
+
+test('native HTTP rejects malformed UTF-8 JSON and reuses the same keep-alive socket',{timeout:8000},async t=>{
+ const server=createServer(async(req,res)=>{
+  if(req.url==='/health'){res.writeHead(200);res.end('ok');return;}
+  try{await readJson(req,4096);res.writeHead(200);res.end('accepted');}
+  catch(e){res.writeHead(e.status??500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:e.code??'INTERNAL_ERROR'}));}
+ });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ const agent=new Agent({keepAlive:true,maxSockets:1});
+ t.after(async()=>{agent.destroy();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+ const payload=Buffer.from([0x7b,0x22,0x78,0x22,0x3a,0xc3,0x28,0x7d]);
+ const rejected=await new Promise((resolve,reject)=>{
+  const req=httpRequest({host:'127.0.0.1',port:server.address().port,path:'/invalid-utf8',method:'POST',agent,headers:{'Content-Type':'application/json','Content-Length':String(payload.length)}},res=>{
+   let body='';res.setEncoding('utf8');res.on('data',part=>body+=part);res.on('end',()=>resolve({status:res.statusCode,body,remotePort:req.socket.remotePort}));
+  });
+  req.on('error',reject);req.end(payload);
+ });
+ assert.equal(rejected.status,400);assert.deepEqual(JSON.parse(rejected.body),{error:'INVALID_JSON'});
+ const healthy=await new Promise((resolve,reject)=>{
+  const req=httpRequest({host:'127.0.0.1',port:server.address().port,path:'/health',agent},res=>{
+   res.resume();res.on('end',()=>resolve({status:res.statusCode,remotePort:req.socket.remotePort}));
+  });
+  req.on('error',reject);req.end();
+ });
+ assert.equal(healthy.status,200);assert.equal(rejected.remotePort,healthy.remotePort);
+});
