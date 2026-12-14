@@ -1,3 +1,27 @@
+# SSNG engineering status: 2026-12-14 / stages 25–26
+
+Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
+
+## Stage 25: server hot-path optimization
+
+- Authentication now checks the target room at its exact expiration/transfer deadlines, not every room. Explicit sweep, server periodic sweep, create and join retain global cleanup. Notify media on changed authentication-room state; command/tick notification paths remain. A 30-room fixture with 100 authenticated lobby reads measured 100 target-room sync calls and zero unrelated sync calls, instead of the previous code path's 3,000 calls. This is operation-count evidence, not CPU/throughput/production capacity.
+- Round.presence and Meeting.speaker provide lightweight internal liveness/speaker state without roles, private tasks or ballots. MatchSession sync reuses presence, skips identical connection-set updates, and preserves actual connection/phase epoch changes. TaskBook indexes tasks by owner and increments counted progress once, including retry/cancel/non-counted paths.
+- Repaired an existing communication integration test which omitted mandatory LAB_START generation; did not relax protocol fences.
+
+## Stage 26: release validation tooling
+
+- Dependency-free source syntax discovery checks JS/MJS/CJS under eight maintained directories, including tests; excludes generated bundles, dist, node_modules, coverage/cache and refuses unexpected symlinks. Root npm check invokes this and node --test.
+- Optional browser-hud smoke script starts local lab with two authenticated contexts and exercises mobile viewport, unapproved scene gate, private note, pointer movement/stop, meeting/vote/reset. Runner requires successful HUD build before the new browser step; otherwise BLOCKED while independent steps continue. Script has not been executed in a real browser.
+- Verification: connector JavaScript 28/28 final cases (5 new performance, 18 ten-seat, 5 communication), using actual candidate modules with deterministic crypto, clock, clone and assertion substitutes. Initial run was 27/28 before stale test call was corrected; all 28 rerun. Native Node 22.16.0 9/9 (4 source discovery/syntax, 5 delivery runner; actual fs and syntax child processes, injected acceptance-step runner). Four local files verified byte-for-byte by Git blob SHA:
+  - fa6beb5d5d41e18e31a0ca20772caf9c8261a0f8 tools/check-source.mjs
+  - 39ba60f8ec5065b39d376cd9cde59d776d3c65d6 test/source-check.test.mjs
+  - faa28144db145ea0ceed6fa7adeab2cd2baad4a5 tools/verify-delivery.mjs
+  - cd589da6e4af8cec439703a26a1da6b87e351b60 test/delivery-runner.test.mjs
+- 37 distinct executed cases across these environments. 10 added root tests; previous declared 283 root / 286 total becomes 293 root / 296 total (declared count, not full pass count). Native tests ran on a reconstructed four-file subset, not complete checkout. git ls-remote failed DNS: Could not resolve host: github.com. Full npm run check, delivery builds, browser/device, actual network audio and load benchmark remain unverified.
+- Stage 26 completes automation tooling changes, not formal release acceptance. Original map/task/visual evidence gates remain closed. No change to gameplay parameters or asset licensing policy.
+
+## Previous stage
+
 # SSNG engineering status: 2026-12-14 / stages 22–24
 
 Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
