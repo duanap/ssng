@@ -88,3 +88,8 @@ HTTPS 证书有效，WebSocket 跨域禁止，必要 CSP、Permissions-Policy `m
 ## Stages 50–52：严格 JSON 编码与语音路由隔离
 
 请求体必须是有效 UTF-8 JSON 字节流；不能用替换字符修复非法编码后继续执行。语音 SFU router 是房间独占资源，不能被多个房间共享。初始化中的席位离开通过 lease version 失效，不关闭同一房间其他玩家正在等待的共享 router。
+
+
+## Stage 55：麦克风权限拒绝与语音降级
+
+麦克风权限请求在尚未创建发送端资源时失败，不应关闭已经正常工作的接收端语音。VoiceClient 现在将 getUserMedia 拒绝与发送链路故障区分：前者保留 listen-only 会话并允许重试；后者仍关闭整个过期/故障会话，防止 SFU 残留发送资源。旧 epoch 传输事件受 state identity fence 保护。

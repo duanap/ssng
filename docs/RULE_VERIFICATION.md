@@ -66,3 +66,8 @@ npm run replica:evidence
 ```
 
 工具只检查台账结构并输出阻塞项，不会把公开网页来源自动视为实机验证。R 项只有附带审核人、观察时间、证据文件 SHA-256、来源引用和对应测试引用后才可标记 VERIFIED；G 门禁只有附带同类审核记录后才可标记 PASSED。R20 工程适配和 R21 版本范围不是原版玩法验证项。结构检查通过不代表 releaseAllowed。
+
+
+## Stage 60：发布门禁与关键规则一致性
+
+运行 npm run replica:evidence 会列出完整阻塞项：G1_MAP–G5_RELEASE 五个门禁，加 R01–R19 十九条关键规则。R20 工程适配与 R21 版本范围保持非阻塞。只有 R01–R19 状态为 VERIFIED、blocking=false 且包含审核人、观察时间、证据 SHA-256、已登记来源和测试引用时，才能解除相应规则阻塞；G1–G5 只有 PASSED、blocking=false 且具备相同审核记录才能解除门禁阻塞。台账拒绝关键条目在未验证时被静默改为 non-blocking，且 source ID 集合固定为 S01–S15。即使所有规则和门禁通过，productionAllowed 仍保持 false，必须另行执行完整发布验收。

@@ -372,3 +372,48 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Actual Meeting module executed in the connector runtime across the new 2–10 voter matrix: 9/9 passed, including private vote views, vote changes, no early close and exact deadline.
 - Actual VoiceHub module executed with a lightweight VoiceSfu test double: 2/2 lifecycle scenarios passed (cross-room router object reuse rejected without closing the active router; one seat leaving during shared initialization does not revoke its peer and can rejoin).
 - Full Node test runner, real mediasoup SFU and HTTP keep-alive integration remain unexecuted; do not count these focused checks as native suite passes.
+
+
+# SSNG engineering status: 2026-12-14 / stages 55–60
+
+## Stage 55: VoiceClient permission-denial degradation
+
+- A rejected microphone permission request now reports a microphone-specific status without aborting the already-established listen-only session. The user can retry the microphone request; successful capture still follows the normal send transport flow.
+- Errors after a MediaStream has been acquired still stop local tracks and abort the media session, since a send-side transport/producer may already exist and the server has no per-resource close request.
+- Added a regression proving listener audio remains active after permission denial and can subsequently publish. Added a stale connectionstatechange=failed event test proving an old transport cannot abort a replacement epoch.
+- Actual VoiceClient module and its six focused tests were executed in the connector runtime: 6/6 passed.
+
+## Stage 56: PASSWORD clue information leak
+
+- The FULL engineering suite previously returned clues of the form “第 N 位：digit”, exposing every digit of the answer. Replaced them with two non-revealing constraints: the middle digit and whether the first digit is smaller/larger than the last digit.
+- For three distinct digits these constraints determine exactly one permutation without exposing the full answer. Updated the task solver in the FULL suite test and ten-seat matrix.
+- Actual password definition was exercised against 1,000 deterministic seeded challenges: every challenge had exactly one solution and the answer was not present as a full string in the clues (1,000/1,000).
+
+## Stage 57: TaskBook projection isolation
+
+- Task definition view now receives a structured copy of server-owned task data. A faulty or mutating renderer can no longer alter the authoritative puzzle state.
+- Added a test adapter that deliberately mutates its input during view; begin, active and step projections must remain correct.
+
+## Stage 58: ten-seat task and ballot privacy
+
+- Added a ten-seat FULL-suite contract test proving task IDs do not cross player projections, active task session IDs are visible only to the owner, meeting start cancels the active task, and each voter sees only their own vote state.
+- Updated the test helper to solve PASSWORD from the new clues instead of reading answer digits.
+
+## Stage 59: mobile HUD password interaction acceptance
+
+- Extended the optional Playwright browser smoke from QUICK to FULL and added a real PASSWORD interaction on the selected soldier seat: open task overlay, check both clue types, assert three keypad buttons are at least 44 CSS px, verify the server challenge has no answer field, submit one digit, confirm sequence/state update, and close the task.
+- This is committed browser automation only. Playwright, Chromium and a built HUD bundle were not available for execution here.
+
+## Stage 60: release-gate / evidence-ledger consistency
+
+- Runtime releaseGate now includes all five blocked G1–G5 gates and all nineteen blocking R01–R19 rules (24 blockers total), rather than only listing the five gates. R20 engineering-only and R21 selected scope remain non-blocking.
+- Evidence audit fixes each rule/gate blocking semantics: R01–R19 are blocking until VERIFIED; R20/R21 retain their non-blocking statuses; G0 remains SCOPED/non-blocking; G1–G5 are blocking exactly while BLOCKED. The source registry must be exactly S01–S15.
+- Rule counts now distinguish VERIFIED, PARTIAL, OPEN, unverified and non-blocking. Added tests for silent blocker removal, source registry drift, valid gate clearance and runtime/ledger blocker equality.
+- Added test:release-gate for evidence-ledger and foundation contracts.
+
+## Consolidated changes and verification
+
+- Added 7 Node test cases across VoiceClient (2), task suite (1), TaskBook (1), ten-seat privacy (1), and evidence gate audit (2). Declared root tests: 380; including optional packages: 383. These are counts, not full-suite pass totals.
+- Focused connector-runtime execution: VoiceClient 6/6; PASSWORD challenge uniqueness 1,000/1,000; TaskBook view isolation PASS; evidence-ledger consistency and 24-blocker calculation PASS.
+- Complete native npm run check, HTTP integration, real mediasoup, Playwright HUD and physical-device tests remain unexecuted. No original map or task evidence has been fabricated.
+- Root package and lock are both 0.43.0-dev. No third-party dependencies added.

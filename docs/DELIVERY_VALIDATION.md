@@ -129,3 +129,13 @@ Evidence intake also bounds manifest reads before allocation (2 MB) and rejects 
 ## Stage 50–54 verification boundary
 
 The eight new regression tests are committed and included in existing `test:server-hardening`, `test:voice-control`, and `test:room-runtime` scripts. Connector syntax checks are not counted as native test passes. Full Node execution and real mediasoup/HTTP integration remain pending a complete checkout.
+
+
+## Stages 55–60：语音降级、任务答案保密、十人隐私与发布门禁
+
+- VoiceClient 麦克风权限请求被拒绝时保留已建立的 listen-only 接收会话，允许用户再次请求麦克风；若已经取得音轨后发生发送链路错误，仍执行完整 abort/LEAVE。旧 epoch 传输的迟到 failed 事件不能关闭新 epoch。
+- PASSWORD 工程挑战不再在 clues 中逐位输出答案。新线索只给出中间位数字及首尾大小关系；三位数字各不相同，线索可唯一解码。新增 1000 组确定性随机挑战唯一解测试。
+- TaskBook 的 definition.view 只能接触 challenge 数据副本，不能通过展示函数修改服务端权威任务状态。
+- 十人矩阵新增跨座位任务 ID、任务会话和会议选票隐私测试；每名玩家只能看到自己的任务和 ownVote，不得读取其他座位投票。
+- Playwright HUD smoke 改用 FULL 工程任务集，增加密码任务真实交互、服务端序列递增、关闭任务和 44 CSS px 触控目标检查。仍需本机 Playwright/Chromium 与 HUD bundle 执行。
+- 发布门禁由单独的 G1–G5 改为完整 24 项：5 个阻塞门禁 + R01–R19 共 19 条关键规则。R20/R21 为非阻塞工程/范围条目。关键规则只有 VERIFIED 且具备完整审核记录才可解除阻塞；G0 只能是 SCOPED，G1–G5 只能在带审核记录时 PASSED。test:release-gate 集中回归门禁与基础服务合同。
