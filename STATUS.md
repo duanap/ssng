@@ -1,3 +1,17 @@
+# SSNG engineering status: 2026-12-14 / stage 20
+
+Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
+
+## Stage 20
+
+- Mark internal MatchSession tick/final synchronization failures; unexpected command exceptions and invalid acknowledgements abort only the affected generation. Ordinary uppercase domain errors retain existing semantics. Validate projection before committing receipt.
+- Validate and allowlist media policies against the room roster; omit faulty rooms from media sync, leaving other rooms and gameplay active. Voice context comes from the same policy snapshot sent to the observer. Room/generation cannot be overridden by policy fields.
+- Contain synchronous NDJSON and Socket.IO write, close, replacement and acknowledgement failures; use monotonic defaults for transport timing.
+- Seven added fault-injection tests passed in connector JavaScript with deterministic crypto, clock, assertion and clone stand-ins and fake transports. Not a native Node test result. 255 root / 258 total tests declared based on stage 19 count. Full npm run check and optional dependencies not verified: container GitHub DNS still fails. No real browser, WebRTC, Socket.IO network or original map verification this stage.
+- Remaining limitations: unmarked uppercase domain exceptions are still interpreted as ordinary rule rejections; transport cleanup is best effort. Release gates unchanged.
+
+## Previous stage
+
 # SSNG engineering status: 2026-12-14 / stage 19
 
 Development branch only. No substitute original map, generated reference images, paid GitHub features, Actions, main merge or deployment. Formal START and production startup remain blocked.
