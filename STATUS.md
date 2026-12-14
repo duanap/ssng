@@ -1,3 +1,27 @@
+# SSNG engineering status: 2026-12-14 / stages 22–24
+
+Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
+
+## Stages 22–23: mobile HUD and communication
+
+- Independent captured movement/look pointer ownership, responsive joystick radius, fresh-state input checks and release on permission change, visibility, blur, resize and unmount. A reliable action stops local movement intent. Compact landscape CSS uses safe areas, independent side-panel scroll and dynamic viewport height. No rotation permission request.
+- In-HUD communication overlay with text, private notes, optional voice and explicit microphone consent. Generation/epoch-fenced text, clear stale speaking-window drafts, current seat projection, stale-state disable, inert background and focus restoration. Existing engineering page/transport remain the host.
+- Register pending audio consumers before RESUME, dispose local sinks/tracks/transports immediately on epoch revocation, and ignore late acknowledgements. Explicit audio playback retry. Microphone is never started automatically. Actual browser audio and permissions not verified.
+
+## Stage 24: resource intake, partial performance preparation
+
+- Shared GLB structure validation bounds hierarchy, depth, resource counts and aggregate accessor elements; rejects cyclic/multi-parent graphs and invalid embedded references. Audit reports include structure counts for map and actor. JSON-only fixtures are structural examples, not drawable assets. Render pixel/dimension budget defaults are provisional engineering limits.
+- No measured original map, final licensed asset, completed original task specification or production authorization has been obtained. Real scene loading remains gated. No final asset budget acceptance or device benchmark.
+
+## Verification
+
+- Connector JavaScript: 41/41 distinct cases: new mobile touch/communication/voice 5, existing mobile HUD 8, existing voice client 4, new asset budget 5, existing scene package 4, existing lab page lifecycle 7, existing scene/camera 8. Existing page lifecycle uses actual page script with DOM/fetch stubs; other cases use actual modules with assertion/host substitutes. This is not native Node or browser integration acceptance.
+- Syntax parsing of 13 changed/new JS modules/tests passed after stripping static ESM declarations; this is not full npm run check or a bundle build.
+- 10 new root tests; 283 root / 286 total declared based on stage 21 accounting. Count is not total passing tests.
+- Container Node 22.16.0 available; git ls-remote failed DNS (Could not resolve host: github.com). Full checkout, npm run check, Vue/Three/mediasoup/Socket.IO/Rapier builds, native browser/device and network voice acceptance not performed. No paid features.
+
+## Previous stage
+
 # SSNG engineering status: 2026-12-14 / stage 21
 
 Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
