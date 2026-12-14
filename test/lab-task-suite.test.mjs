@@ -37,7 +37,7 @@ test("display time is wrapped and meter dwell stays server-confirmed",()=>{eq(pi
 test("meter exact deadline completes but one millisecond early does not",()=>{const {emergency:d}=createLabTaskSuite({suite:"FULL"});let a=d.step(d.create(0),{type:"TAP"},0).data;ok(d.step(a,{type:"UPDATE"},1000).done);a=d.step(d.create(0),{type:"TAP"},0).data;ok(!d.step(a,{type:"UPDATE"},999).done);});
 
 test("password challenge clues uniquely determine an answer without disclosing the full code",()=>{
- const p=createLabTaskSuite({suite:"FULL",random:seeded(991));
+ const p=createLabTaskSuite({suite:"FULL",random:seeded(991)});
  const def=p.definitions.get("PASSWORD");
  const permutations=values=>{
   if(values.length<2)return [values];
