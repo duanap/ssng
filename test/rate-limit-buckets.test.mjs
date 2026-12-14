@@ -27,3 +27,10 @@ test('invalid capacity, time and keys fail closed',()=>{
  for(const options of [{capacity:0},{capacity:65537},{windowMs:1},{retainWindows:-1}])assert.throws(()=>new RateLimitBuckets(options),/INVALID_RATE_LIMIT_BUCKETS/);
  const b=new RateLimitBuckets();for(const [key,now] of [['',0],['x'.repeat(129),0],[null,0],['x',NaN],['x',-1]])assert.throws(()=>b.get(key,now),/INVALID_RATE_LIMIT_(KEY|TIME)/);
 });
+
+test('prune is idempotent within a window and rechecks on the next window',()=>{
+ const b=new RateLimitBuckets({capacity:2,windowMs:1000,retainWindows:0});
+ b.get('a',0);assert.equal(b.prune(0),0);
+ assert.equal(b.prune(1000),1);assert.equal(b.size,0);
+ assert.equal(b.get('b',1000).count,0);assert.equal(b.size,1);
+});

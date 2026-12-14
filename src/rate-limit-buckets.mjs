@@ -1,7 +1,7 @@
 // Bounded per-remote-address request windows. Never evict active buckets:
 // saturation rejects new keys until old windows expire, avoiding rate-limit bypass.
 export class RateLimitBuckets{
- #entries=new Map();#capacity;#windowMs;#retainWindows;
+ #entries=new Map();#capacity;#windowMs;#retainWindows;#lastPruneWindow=-1;
  constructor({capacity=4096,windowMs=10000,retainWindows=1}={}){
   if(!Number.isSafeInteger(capacity)||capacity<1||capacity>65536||!Number.isSafeInteger(windowMs)||windowMs<100||!Number.isSafeInteger(retainWindows)||retainWindows<0||retainWindows>10)throw Error('INVALID_RATE_LIMIT_BUCKETS');
   this.#capacity=capacity;this.#windowMs=windowMs;this.#retainWindows=retainWindows;
@@ -21,7 +21,10 @@ export class RateLimitBuckets{
   return bucket;
  }
  prune(now){
-  const window=this.#window(now),cutoff=window-this.#retainWindows;
+  const window=this.#window(now);
+  if(window===this.#lastPruneWindow)return 0;
+  this.#lastPruneWindow=window;
+  const cutoff=window-this.#retainWindows;
   let removed=0;
   for(const [key,bucket] of this.#entries)if(bucket.window<cutoff){this.#entries.delete(key);removed++;}
   return removed;
