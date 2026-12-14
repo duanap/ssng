@@ -16,3 +16,16 @@ test("policy input mutation cannot expand a seat permission after synchronizatio
 });
 test("router resolving after room reset is closed, and forged actor rejected",async()=>{let resolve;const h=new VoiceHub({routerFactory:()=>new Promise(r=>resolve=r),transportOptions:{}});const p=roomPolicy("A");h.sync([p]);await rejects(()=>h.request(context(p,"intruder"),{type:"JOIN",generation:1,epoch:1}),"MEDIA_FORBIDDEN");const pending=h.request(context(p),{type:"JOIN",generation:1,epoch:1});h.sync([]);const r=routerFixture();resolve(r);await rejects(()=>pending,"MEDIA_REVOKED");ok(r.closed);h.close();});
 test("epoch policy change rejects stale requests even during router creation",async()=>{let resolve;const h=new VoiceHub({routerFactory:()=>new Promise(r=>resolve=r),transportOptions:{}});const p=roomPolicy("A");h.sync([p]);const pending=h.request(context(p),{type:"JOIN",generation:1,epoch:1});const next=roomPolicy("A",1,2);h.sync([next]);const r=routerFixture();resolve(r);await rejects(()=>pending,"MEDIA_EPOCH");const result=await h.request(context(next),{type:"JOIN",generation:1,epoch:2});ok(result.epoch===2&&!r.closed);h.close();});
+
+test("one SFU router object cannot be shared across rooms or closed by a rejected room",async()=>{
+ const shared=routerFixture(),separate=routerFixture();let calls=0;
+ const h=new VoiceHub({routerFactory:async()=>{calls++;return calls<=2?shared:separate;},transportOptions:{}});
+ const a=roomPolicy("A"),b=roomPolicy("B");h.sync([a,b]);
+ await h.request(context(a),{type:"JOIN",generation:1,epoch:1});
+ await rejects(()=>h.request(context(b),{type:"JOIN",generation:1,epoch:1}),"ROUTER_ALREADY_OWNED");
+ ok(!shared.closed);
+ ok((await h.request(context(a,"b"),{type:"JOIN",generation:1,epoch:1})).publish===false);
+ const joined=await h.request(context(b),{type:"JOIN",generation:1,epoch:1});
+ ok(joined.publish===true&&!separate.closed&&!shared.closed);
+ h.close();ok(shared.closed&&separate.closed);
+});

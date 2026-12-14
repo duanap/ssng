@@ -18,10 +18,14 @@ function snapshotPolicies(list){
  return next;
 }
 export class VoiceHub{
- #factory;#options;#policies=new Map();#entries=new Map();#closed=false;
+ #factory;#options;#policies=new Map();#entries=new Map();#routerOwners=new WeakMap();#closed=false;
  constructor({routerFactory,transportOptions}){need(typeof routerFactory==="function"&&transportOptions&&typeof transportOptions==="object","INVALID_VOICE_HUB");this.#factory=routerFactory;this.#options=transportOptions;}
  get closed(){return this.#closed;}
- #drop(room,entry){if(this.#entries.get(room)===entry)this.#entries.delete(room);entry.sfu?.close();}
+ #drop(room,entry){
+  if(this.#entries.get(room)===entry)this.#entries.delete(room);
+  if(entry.router&&this.#routerOwners.get(entry.router)===entry)this.#routerOwners.delete(entry.router);
+  entry.sfu?.close();
+ }
  sync(list){
   if(this.#closed)return;
   try{
@@ -38,11 +42,23 @@ export class VoiceHub{
  async #entry(ctx,stamp){
   this.#check(ctx,stamp);let e=this.#entries.get(ctx.room);
   if(!e){
-   e={generation:ctx.generation,sfu:null,pending:null,seatVersions:new Map()};this.#entries.set(ctx.room,e);
+   e={generation:ctx.generation,sfu:null,router:null,pending:null,seatVersions:new Map()};this.#entries.set(ctx.room,e);
    const entry=e;entry.pending=(async()=>{
-    let router;
-    try{router=await this.#factory();const p=this.#policies.get(ctx.room);need(!this.#closed&&this.#entries.get(ctx.room)===entry&&p?.generation===entry.generation,"MEDIA_REVOKED");entry.sfu=new VoiceSfu({router,transportOptions:this.#options});entry.sfu.sync(p);return entry.sfu;}
-    catch(err){if(entry.sfu)entry.sfu.close();else try{router?.close();}catch{}if(this.#entries.get(ctx.room)===entry)this.#entries.delete(ctx.room);throw err;}
+    let router,claimed=false;
+    try{
+     router=await this.#factory();
+     need(router&&typeof router==="object","INVALID_SFU_ROUTER");
+     need(!this.#routerOwners.has(router),"ROUTER_ALREADY_OWNED");
+     this.#routerOwners.set(router,entry);entry.router=router;claimed=true;
+     const p=this.#policies.get(ctx.room);
+     need(!this.#closed&&this.#entries.get(ctx.room)===entry&&p?.generation===entry.generation,"MEDIA_REVOKED");
+     entry.sfu=new VoiceSfu({router,transportOptions:this.#options});entry.sfu.sync(p);return entry.sfu;
+    }catch(err){
+     if(claimed&&this.#routerOwners.get(router)===entry)this.#routerOwners.delete(router);
+     if(entry.sfu)entry.sfu.close();else if(claimed)try{router.close();}catch{}
+     if(this.#entries.get(ctx.room)===entry)this.#entries.delete(ctx.room);
+     throw err;
+    }
    })();
   }
   const version=e.seatVersions.get(ctx.actor)??0;
