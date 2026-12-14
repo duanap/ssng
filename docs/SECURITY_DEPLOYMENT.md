@@ -53,3 +53,9 @@ HTTPS 证书有效，WebSocket 跨域禁止，必要 CSP、Permissions-Policy `m
 ## 4. 可观测性与运行诊断
 
 健康检查：进程存活、资源版本、地图/配置 schema、规则内核初始化、tick loop readiness；语音可独立降级状态而非假装正常。指标：房间/连接数、active match 数、tick 延迟分位数、CPU、内存、事件拒绝率、重连成功、语音 worker/transport 数、UDP/TURN 失败、退出后的资源释放。日志字段脱敏，按 requestId/roomId 哈希追踪，不记录恢复凭证、身份列表、完整语音内容或任务解答。生产调试指标限制本机或管理员认证访问。
+
+## Stage 33：HTTP 请求与限流桶资源上限
+
+- 每个远端地址的 10 秒请求窗口由 `RateLimitBuckets` 管理，默认最多 4096 个地址。容量耗尽时拒绝新地址（429），不淘汰仍处于保留窗口的桶，避免攻击者通过制造新地址重置其他地址的计数；周期清理与新键到达时均回收超过保留期的桶。
+- 请求体仍限制 JSON 内容类型与字节上限；新增 chunked 超限、错误媒体类型、无效 JSON、标量 JSON及安全响应头回归。Node requestTimeout 保持现有值。
+- 该限制是进程内、单实例保护；多实例需在受控网关实施共享限流。反向代理未信任 X-Forwarded-For，不能在未配置可信代理边界时直接改用该头。

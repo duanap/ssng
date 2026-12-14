@@ -9,6 +9,7 @@ import { createFixtureMatch } from './lab-fixture.mjs';
 import {LabStreams} from './lab-stream.mjs';
 import {SocketSessions} from './socket-sessions.mjs';
 import {monotonicNow} from './clock.mjs';
+import {RateLimitBuckets} from './rate-limit-buckets.mjs';
 const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/stream.js',['stream.js','text/javascript; charset=utf-8']],['/lab-summary.js',['lab-summary.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
 const labAssets=new Map([['/lab',['lab.html','text/html; charset=utf-8']],['/lab.js',['lab.js','text/javascript; charset=utf-8']],['/lab-client.js',['lab-client.js','text/javascript; charset=utf-8']],['/collision-core.js',['collision-core.js','text/javascript; charset=utf-8']],['/prediction.js',['prediction.js','text/javascript; charset=utf-8']],['/voice-policy.js',['voice-policy.js','text/javascript; charset=utf-8']],['/exile-mode.js',['exile-mode.js','text/javascript; charset=utf-8']],['/lab-lifecycle.js',['lab-lifecycle.js','text/javascript; charset=utf-8']],['/task-controls.js',['task-controls.js','text/javascript; charset=utf-8']],['/aux-controls.js',['aux-controls.js','text/javascript; charset=utf-8']],['/lab.css',['lab.css','text/css; charset=utf-8']],['/client-hud.css',['client-hud.css','text/css; charset=utf-8']],['/client-bundle.js',['client-bundle.js','text/javascript; charset=utf-8']]]);
 const isLocal=req=>['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/.test(req.headers.host??'')&&!req.headers.forwarded&&!req.headers['x-forwarded-for']&&!req.headers['x-forwarded-host'];
@@ -25,7 +26,7 @@ async function readJson(req,maxBytes=4096) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new RoomError('INVALID_JSON');
   return data;
 }
-export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicNow, voiceHub=null, attachRealtime=null } = {}) {
+export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicNow, voiceHub=null, attachRealtime=null, maxRateLimitBuckets=4096 } = {}) {
   // The optional media subsystem must fail closed without stopping gameplay.
   function disableVoice(){
     const hub=voiceHub;if(!hub)return false;
@@ -42,7 +43,7 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicN
     });
   }
   if(attachRealtime&&(!rooms.labEnabled||typeof attachRealtime!=='function'))throw Error('SOCKET_REQUIRES_LAB');
-  const limits = new Map(), streams=new RoomStreams(rooms,{now}),labStreams=new LabStreams(rooms);
+  const limits=new RateLimitBuckets({capacity:maxRateLimitBuckets}),streams=new RoomStreams(rooms,{now}),labStreams=new LabStreams(rooms);
   const sockets=attachRealtime?new SocketSessions(rooms,{now,onOpen:token=>labStreams.closeToken(token)}):null;
   rooms.setSocketEnabled(!!sockets);
   const server = createServer(async (req,res) => {
@@ -55,8 +56,8 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicN
         const origin = req.headers.origin;
         const expected = allowedOrigin ?? `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`;
         if(origin && origin!==expected) throw new RoomError('ORIGIN_DENIED',403);
-        const key=req.socket.remoteAddress ?? 'unknown', window=Math.floor(now()/10000);
-        let limit=limits.get(key); if(!limit || limit.window!==window) {limit={window,count:0,creates:0}; limits.set(key,limit);}
+        const key=req.socket.remoteAddress??'unknown',limit=limits.get(key,now());
+        if(!limit)throw new RoomError('RATE_LIMIT',429);
         if(path==='/api/lab/input'&&rooms.labEnabled&&isLocal(req)){limit.inputs=(limit.inputs??0)+1;if(limit.inputs>3000)throw new RoomError('RATE_LIMIT',429);}
         else if(path==='/api/lab/voice'&&voiceHub&&isLocal(req)){limit.voice=(limit.voice??0)+1;if(limit.voice>600)throw new RoomError('RATE_LIMIT',429);}
         else if(++limit.count>300) throw new RoomError('RATE_LIMIT',429);
@@ -107,7 +108,7 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicN
   });
   const realtime=attachRealtime?attachRealtime(server,sockets,req=>isLocal(req)&&(!req.headers.origin||req.headers.origin===(allowedOrigin??'http://'+req.headers.host))):null;
   server.requestTimeout=10000; server.headersTimeout=5000; server.maxHeadersCount=40;
-  const sweep=setInterval(()=>{rooms.sweep();streams.refresh();const window=Math.floor(now()/10000); for(const [key,value] of limits) if(value.window<window-1) limits.delete(key);},1000);
+  const sweep=setInterval(()=>{rooms.sweep();streams.refresh();limits.prune(now());},1000);
   const labTick=rooms.labEnabled?setInterval(()=>{rooms.tickLabs();labStreams.refresh({tick:false});sockets?.refresh();},50):null;labTick?.unref();
   sweep.unref();const close=server.close.bind(server);server.close=(callback)=>{streams.closeAll();labStreams.closeAll();sockets?.close();realtime?.close();rooms.setSocketEnabled(false);disableVoice();return close(callback);};
   server.disableVoice=disableVoice;
