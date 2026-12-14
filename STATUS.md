@@ -354,3 +354,13 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - New tests added in stages 50–54: 8 (2 request-body, 3 VoiceHub, 1 meeting, 2 room-runtime). Existing package scripts already include the affected suites.
 - Root package and lock advanced together to 0.42.0-dev. The dependency-free root lock remains v3; optional third-party packages remain unchanged and blocked pending authentic lockfiles.
 - These tests and source changes are committed. No complete native Node suite, live mediasoup router, HTTP integration run, Playwright browser run or real mobile device run was executed in this connector-only session.
+
+
+## Consolidated validation note for stages 50–54
+
+- Six changed JavaScript source/test modules passed connector-runtime syntax parsing after ESM import/export adaptation. This is not Node's native ESM loader or test execution.
+- Added 8 tests across request-body (2), VoiceHub (3), Meeting (1) and room-runtime (2). Root declared test count is now 373; including optional packages 376. These are declared counts only.
+- New request-body tests cover invalid UTF-8, truncated multibyte sequences, BOM rejection and native keep-alive reuse after 400. Not executed natively in this session.
+- VoiceHub tests cover router object reuse across rooms and two pending-join/leave races. Not executed against a real mediasoup installation.
+- Meeting and room lease tests are deterministic and use injected time; not executed in native Node.
+- Package and lock versions both read 0.42.0-dev. No third-party dependency was added and no optional package lock was fabricated.

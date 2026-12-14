@@ -124,3 +124,8 @@ Evidence intake also bounds manifest reads before allocation (2 MB) and rejects 
 - VoiceHub 增加席位级 LEAVE 竞态测试：共享 router 初始化期间离开只撤销该席位旧 lease，不影响其他席位；离开后显式重新 JOIN 可获得新 lease。
 - Meeting 增加 2–10 人期限矩阵，验证构造参数快照、私有选票、可更改选票、禁用提前结束及精确投票截止。
 - Rooms 增加房主转移、离线 grace 与 idle deadline 边界测试；所有断言均使用注入的单调时钟。
+
+
+## Stage 50–54 verification boundary
+
+The eight new regression tests are committed and included in existing `test:server-hardening`, `test:voice-control`, and `test:room-runtime` scripts. Connector syntax checks are not counted as native test passes. Full Node execution and real mediasoup/HTTP integration remain pending a complete checkout.
