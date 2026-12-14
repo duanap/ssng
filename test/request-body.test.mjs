@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readJson,RequestBodyError} from '../src/request-body.mjs';
-import {createServer,request,Agent} from 'node:http';
+import {createServer,request as httpRequest,Agent} from 'node:http';
 
 function request({type='application/json',length,parts=[]}={}){
  let resumed=false,read=0;
@@ -56,7 +56,7 @@ test('native HTTP drains an oversized chunked body and reuses the same keep-aliv
  t.after(async()=>{agent.destroy();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
  function send(path,chunks){
   return new Promise((resolve,reject)=>{
-   const req=request({host:'127.0.0.1',port:server.address().port,path,method:chunks?'POST':'GET',agent,headers:chunks?{'Content-Type':'application/json','Transfer-Encoding':'chunked'}:{}},res=>{
+   const req=httpRequest({host:'127.0.0.1',port:server.address().port,path,method:chunks?'POST':'GET',agent,headers:chunks?{'Content-Type':'application/json','Transfer-Encoding':'chunked'}:{}},res=>{
     let body='';res.setEncoding('utf8');res.on('data',part=>body+=part);res.on('end',()=>resolve({status:res.statusCode,body,remotePort:req.socket.remotePort}));
    });
    req.on('error',reject);for(const chunk of chunks??[])req.write(chunk);req.end();
