@@ -45,7 +45,7 @@ export function dependencyProblems(root,pkg){
     try{
      const installed=read(join(dir,path,'package.json'));
      if(installed.version!==entry.version)problems.push(path+': installed '+String(installed.version??'unknown')+', expected '+entry.version);
-    }catch{if(entry.optional!==true)problems.push(path+': installed package missing');}
+    }catch(err){if(entry.optional!==true||err?.code!=='ENOENT')problems.push(path+': installed package missing');}
    }
   }
  }
