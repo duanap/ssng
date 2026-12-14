@@ -155,3 +155,38 @@ Development branch only. No substitute original map, generated reference images,
 - Original April 2021 announcement confirms an independent room spy mode. No new exact medicine/restart-experiment steps or measured original geometry obtained. Original evidence and release gates remain closed.
 
 See docs/ROOM_RUNTIME.md for test manifest and constraints.
+
+
+# SSNG engineering status: 2026-12-14 / stages 33–36
+
+## Stage 33: bounded HTTP rate-limit state
+
+- Added `RateLimitBuckets`: default capacity 4096 remote-address keys, 10-second windows, one previous window retained. At capacity, new keys are rejected without evicting active buckets. Stale buckets are scanned at most once per time window, avoiding repeated O(capacity) scans for every new key. Server exposes a validated capacity override for tests.
+- Added security response/body integration tests; the actual body parser is separately tested over native HTTP in stage 35.
+
+## Stage 34: immutable voice policy snapshots
+
+- VoiceHub validates room/generation/epoch, up to ten unique seats, connected/publish flags, and subscribe routes to connected publishers. It deep-copies and freezes all policy members and subscribe arrays before storing; later mutation of caller-owned objects cannot add a publisher or seat.
+- SFU in-flight consume is tested against an epoch change; the late consumer is closed and not registered. Tests use mock router/transports, not mediasoup workers or real RTP.
+
+## Stage 35: bounded JSON request parser
+
+- Extracted `readJson` and `RequestBodyError` into a dependency-free module. Limits are validated (1 byte–1 MiB); regular APIs retain 4 KiB, voice requests 64 KiB. Unsupported content types and oversized declared lengths drain the body. Chunked input stops buffering at the first oversized chunk, switches to stream drain and returns 413. Only JSON objects are accepted.
+- Native Node 22.16.0 ran 9/9 tests, including real HTTP keep-alive socket reuse after chunked overflow and after unsupported media type rejection. Exact source/test Git blob hashes verified.
+
+## Stage 36: dependency reproducibility gate
+
+- Delivery preflight now requires package-lock v2/v3 for packages with dependencies; validates lock root name/version, dependency/devDependency/optionalDependency pins, direct package records and installed direct versions. Missing lockfiles block optional builds. No fabricated lockfiles were added.
+- The current repository tree has no package-lock.json/npm-shrinkwrap.json in root or optional subpackages. Client3D, Socket.IO, mediasoup and Rapier builds will remain BLOCKED until authentic lockfiles are generated from the intended dependency graph in an environment with package registry access. This is intentional, not a passed build.
+
+## Verification for stages 33–36
+
+- Native Node.js 22.16.0: 25/25 across exact candidate modules/tests:
+  - RateLimitBuckets 5/5
+  - JSON request parser 9/9 (includes actual TCP/HTTP keep-alive)
+  - delivery-runner 11/11 (actual temporary Git repositories and npm subprocesses; no actual SSNG optional build).
+- Connector JavaScript: VoiceHub/VoiceSfu 10/10 using actual candidate source and mock router/transports. No real mediasoup, browser microphone, network RTP or mobile device claim.
+- Syntax parse: 11/11 changed JS files after static ESM imports/exports and import.meta were adapted for the connector parser. Not a full Node `--check` of the checkout.
+- Added 22 root tests. Prior declared 316 root / 319 total becomes 338 root / 341 total. Declared test count is not full-suite pass count.
+- `git ls-remote https://github.com/duanap/ssng.git` still fails DNS resolution (`Could not resolve host: github.com`). Full checkout, `npm run check`, complete `test:server-hardening`, complete native integration suite and actual optional builds remain unverified. Server createApp integration tests are present but were not counted as executed in this constrained environment.
+- Original map geometry, verified MEDICINE/LAB_RESTART mechanics, final licensed assets, actual mobile browser/gameplay, real voice, G1–G5 release gates remain unresolved. No main merge, deployment, GitHub Actions, paid GitHub feature, Docker or database introduced.
