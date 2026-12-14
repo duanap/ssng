@@ -44,3 +44,9 @@ test('critical rules and gates cannot be silently made non-blocking before verif
  const sources=REPLICA_EVIDENCE.sourceIds.filter(id=>id!=='S15');
  assert.throws(()=>auditReplicaEvidence({...REPLICA_EVIDENCE,sourceIds:sources}),/REPLICA_EVIDENCE_SOURCES/);
 });
+
+test('a gate can leave the blocker list only with a complete reviewed verification record',()=>{
+ const gates=REPLICA_EVIDENCE.gates.map(g=>g.id==='G1_MAP'?{...g,status:'PASSED',blocking:false,verification:{reviewer:'reviewer',observedAt:'2026-12-14T00:00:00Z',artifactSha256:'b'.repeat(64),sourceRefs:['S13'],testRefs:['test:map-topology']}}:g);
+ const report=auditReplicaEvidence({...REPLICA_EVIDENCE,gates});
+ assert.equal(report.gates.passed,1);assert.ok(!report.blockers.includes('G1_MAP'));assert.ok(report.blockers.includes('R18'));assert.equal(report.releaseAllowed,false);
+});
