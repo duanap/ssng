@@ -29,6 +29,9 @@ export class Round {
     }
   }
   get phase(){return this.#phase;}
+  // Internal lightweight roster state; no role, task challenge, ballot or
+  // private inspection projection is needed for connection/voice sync.
+  presence(){return {phase:this.#phase,speaker:this.#meeting?.speaker??null,players:[...this.#players.values()].map(p=>({id:p.id,alive:p.alive}))};}
   #actor(id){const p=this.#players.get(id);ensure(p,"UNKNOWN_PLAYER");return {...p};}
   #living(){return [...this.#players.values()].filter(p=>p.alive);}
   #active(p){return p.role==="IMPOSTOR"||p.role==="SPY"&&p.promoted;}

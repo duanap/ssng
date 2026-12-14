@@ -10,6 +10,7 @@ export class Meeting {
     this.#ids = [...voters]; this.#order = [...speakers]; this.#policy = {...policy}; this.#now = now; this.#deadline = now + policy.speechMs;
   }
   get phase() { return this.#phase; }
+  get speaker() { return this.#phase==='SPEECH'?this.#order[this.#index]:null; }
   get result() { return this.#result && {...this.#result}; }
   #finish(at, votes = this.#votes) {
     const exile = this.#policy.resolve([...this.#ids], new Map(votes));
@@ -45,7 +46,7 @@ export class Meeting {
   }
   view(actor) {
     ensure(this.#ids.includes(actor), 'NOT_PARTICIPANT');
-    return { phase:this.#phase, speaker:this.#phase === 'SPEECH' ? this.#order[this.#index] : null,
+    return { phase:this.#phase, speaker:this.speaker,
       deadline:this.#deadline, voters:[...this.#ids], voted:this.#votes.has(actor),
       ownVote:this.#votes.get(actor) ?? null, result:this.result };
   }

@@ -3,18 +3,22 @@ const ensure = (ok, code) => { if (!ok) throw new Error(code); };
 const copy = value => structuredClone(value);
 // Generic authority boundary, not a claim about original task distribution.
 export class TaskBook {
-  #tasks = new Map(); #defs; #sessions = new Map(); #eligible; #ttl;
+  #tasks = new Map(); #byOwner=new Map(); #total=0; #completed=0; #defs; #sessions = new Map(); #eligible; #ttl;
   constructor({tasks, definitions, eligible, ttlMs}) {
     ensure(Array.isArray(tasks) && definitions instanceof Map && typeof eligible === 'function' && Number.isSafeInteger(ttlMs) && ttlMs > 0, 'INVALID_TASK_POLICY');
     this.#defs = new Map(definitions); this.#eligible = eligible; this.#ttl = ttlMs;
     for (const t of tasks) {
       const def = this.#defs.get(t.type);
       ensure(typeof t.id === 'string' && t.id && typeof t.owner === 'string' && t.owner && typeof t.counted === 'boolean' && !this.#tasks.has(t.id) && def && ['create','step','view'].every(k=>typeof def[k]==='function'), 'INVALID_TASK');
-      this.#tasks.set(t.id, {...t, completed:false});
+      const task={...t,completed:false};
+      this.#tasks.set(t.id,task);
+      if(!this.#byOwner.has(t.owner))this.#byOwner.set(t.owner,[]);
+      this.#byOwner.get(t.owner).push(task);
+      if(task.counted)this.#total++;
     }
   }
-  progress() { const all = [...this.#tasks.values()].filter(t=>t.counted); return {completed:all.filter(t=>t.completed).length,total:all.length}; }
-  list(actor) { return [...this.#tasks.values()].filter(t=>t.owner===actor).map(t=>({id:t.id,type:t.type,completed:t.completed})); }
+  progress() { return {completed:this.#completed,total:this.#total}; }
+  list(actor) { return (this.#byOwner.get(actor)??[]).map(t=>({id:t.id,type:t.type,completed:t.completed})); }
   active(actor,now) {
     const s=this.#sessions.get(actor);
     if(!s||s.done||now>=s.expires)return null;
@@ -45,7 +49,7 @@ export class TaskBook {
     ensure(next && typeof next.done==='boolean' && Object.hasOwn(next,'data'),'INVALID_TASK_RESULT');
     const draft={...s,data:next.data,seq,now,done:next.done,actionKey};
     const ack=this.#view(draft); draft.ack=copy(ack);
-    if (draft.done) draft.task.completed=true;
+    if(draft.done&&!draft.task.completed){draft.task.completed=true;if(draft.task.counted)this.#completed++;}
     this.#sessions.set(actor,draft); return ack;
   }
 }

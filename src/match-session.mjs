@@ -54,25 +54,24 @@ export class MatchSession {
   setConnected(ids){
     ensure(Array.isArray(ids)&&new Set(ids).size===ids.length&&ids.every(id=>this.#ids.includes(id)),'INVALID_CONNECTIONS');
     const next=new Set(ids);
+    if(next.size===this.#connected.size&&ids.every(id=>this.#connected.has(id)))return;
     for(const id of this.#connected)if(!next.has(id))this.#world.stop(id);
     this.#connected=next;this.#syncCommunication();
   }
-  #syncCommunication(){
+  #syncCommunication(presence=this.#round.presence()){
     if(!this.#communication)return;
-    const views=this.#ids.map(id=>this.#round.view(id));
-    const speaker=views.find(v=>v.meeting?.phase==='SPEECH')?.meeting.speaker??null;
-    this.#communication.update({phase:this.#round.phase,speaker,players:views.map(v=>({id:v.self.id,alive:v.self.alive,connected:this.#connected.has(v.self.id)}))});
+    this.#communication.update({phase:presence.phase,speaker:presence.speaker,players:presence.players.map(p=>({...p,connected:this.#connected.has(p.id)}))});
   }
   #sync(){
-    const phase=this.#round.phase;
+    const presence=this.#round.presence(),phase=presence.phase;
     if(phase!==this.#phase){
       this.#world.stopAll();
       if(phase!=='ACTION'&&this.#passages)for(const [id,point] of this.#passages.cancelAll())this.#world.relocate(id,point);
       if(this.#phase==="MEETING"&&this.#policy.clearBodiesOnMeeting)this.#bodies.clear();
       this.#phase=phase;
     }
-    for(const id of this.#ids)this.#world.setEnabled(id,this.#round.view(id).self.alive&&!this.#passages?.inside(id));
-    this.#syncCommunication();
+    for(const p of presence.players)this.#world.setEnabled(p.id,p.alive&&!this.#passages?.inside(p.id));
+    this.#syncCommunication(presence);
   }
   tick(now){
     ensure(Number.isFinite(now)&&now>=this.#now,"INVALID_TIME");

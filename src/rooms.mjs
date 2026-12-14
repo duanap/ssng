@@ -106,14 +106,19 @@ export class Rooms {
   }
   #auth(token) {
     requireThat(typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token), 'UNAUTHORIZED', 401);
-    this.sweep();
-    const session = this.#sessions.get(tokenHash(token));
+    const hash=tokenHash(token),session=this.#sessions.get(hash);
     requireThat(session, 'SESSION_EXPIRED', 401);
-    const {room, player} = session;
-    if (!player.connected) { player.connected = true; room.version++; this.#syncLabConnections(room);this.#notifyMedia(); }
-    player.seen = room.lastActive = this.#now();
-    this.#transfer(room);
-    return session;
+    const {room, player} = session,version=room.version,now=this.#now();
+    // Authentication checks the caller's room exactly at its deadlines.
+    // The periodic sweep and room creation/join own global cleanup.
+    try{
+      this.#sweepRoom(room,now);
+      requireThat(this.#sessions.get(hash)===session,'SESSION_EXPIRED',401);
+      if(!player.connected){player.connected=true;room.version++;this.#syncLabConnections(room);}
+      player.seen=room.lastActive=now;
+      this.#transfer(room);
+      return session;
+    }finally{if(room.version!==version)this.#notifyMedia();}
   }
   #view(room, player) {
     return { code: room.code, version: room.version, phase: 'LOBBY', host: room.host,
@@ -283,17 +288,18 @@ export class Rooms {
     if (room.host !== id) {room.host = id; room.version++;}
   }
   sweep(){try{return this.#sweep();}finally{this.#notifyMedia();}}
-  #sweep(){
-    const now = this.#now();
-    for (const room of this.#rooms.values()) {
-      for (const p of room.players.values()) {
-        if (now - p.seen >= this.graceMs) { this.#remove(room, p,'PLAYER_EXPIRED'); continue; }
-        if (p.connected && now - p.seen >= this.offlineMs) {p.connected = false; room.version++;}
-      }
-      if (!room.players.size) continue;
-      if (now - room.lastActive >= this.idleMs) {for (const p of room.players.values()) this.#remove(room, p,'ROOM_IDLE'); continue;}
-      this.#transfer(room);this.#syncLabConnections(room);
+  #sweepRoom(room,now){
+    for(const p of room.players.values()){
+      if(now-p.seen>=this.graceMs){this.#remove(room,p,'PLAYER_EXPIRED');continue;}
+      if(p.connected&&now-p.seen>=this.offlineMs){p.connected=false;room.version++;}
     }
+    if(!room.players.size)return;
+    if(now-room.lastActive>=this.idleMs){for(const p of room.players.values())this.#remove(room,p,'ROOM_IDLE');return;}
+    this.#transfer(room);this.#syncLabConnections(room);
+  }
+  #sweep(){
+    const now=this.#now();
+    for(const room of this.#rooms.values())this.#sweepRoom(room,now);
   }
   metrics() {return { rooms:this.#rooms.size, sessions:this.#sessions.size };}
 }

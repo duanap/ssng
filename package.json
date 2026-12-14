@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.24.0-dev",
+  "version": "0.25.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -27,6 +27,7 @@
     "test:room-runtime": "node --test test/room-runtime.test.mjs test/spy-mode.test.mjs test/runtime-resilience.test.mjs",
     "test:fault-containment": "node --test test/fault-containment.test.mjs test/room-runtime.test.mjs test/runtime-resilience.test.mjs test/socket-sessions.test.mjs test/stream.test.mjs test/lab-realtime.test.mjs test/voice-room.test.mjs",
     "test:ten-seat": "node --test test/ten-seat-matrix.test.mjs test/native-http-regression.test.mjs test/round.test.mjs test/sabotage.test.mjs",
-    "test:mobile-communication": "node --test test/mobile-touch-communication.test.mjs test/mobile-hud.test.mjs test/voice-client.test.mjs test/voice-lifecycle.test.mjs test/lab-page-lifecycle.test.mjs"
+    "test:mobile-communication": "node --test test/mobile-touch-communication.test.mjs test/mobile-hud.test.mjs test/voice-client.test.mjs test/voice-lifecycle.test.mjs test/lab-page-lifecycle.test.mjs",
+    "test:performance": "node --test test/performance-regression.test.mjs test/ten-seat-matrix.test.mjs test/room-runtime.test.mjs test/communication.test.mjs"
   }
 }
