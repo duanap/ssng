@@ -29,3 +29,25 @@ test("one SFU router object cannot be shared across rooms or closed by a rejecte
  ok(joined.publish===true&&!separate.closed&&!shared.closed);
  h.close();ok(shared.closed&&separate.closed);
 });
+
+test("seat leave during router creation invalidates only the pending seat lease",async()=>{
+ let resolve;const router=routerFixture(),h=new VoiceHub({routerFactory:()=>new Promise(r=>resolve=r),transportOptions:{}});
+ const p=roomPolicy("A");h.sync([p]);
+ const pending=h.request(context(p,"a"),{type:"JOIN",generation:1,epoch:1});
+ await h.request(context(p,"a"),{type:"LEAVE",generation:1,epoch:1});
+ resolve(router);await rejects(()=>pending,"MEDIA_REVOKED");
+ ok(!router.closed);
+ const joined=await h.request(context(p,"a"),{type:"JOIN",generation:1,epoch:1});
+ ok(joined.publish===true&&!router.closed);
+ h.close();ok(router.closed);
+});
+test("leaving one seat does not revoke a peer's in-flight shared room router request",async()=>{
+ let resolve;const router=routerFixture(),h=new VoiceHub({routerFactory:()=>new Promise(r=>resolve=r),transportOptions:{}});
+ const p=roomPolicy("A");h.sync([p]);
+ const a=h.request(context(p,"a"),{type:"JOIN",generation:1,epoch:1});
+ const b=h.request(context(p,"b"),{type:"JOIN",generation:1,epoch:1});
+ await h.request(context(p,"a"),{type:"LEAVE",generation:1,epoch:1});
+ resolve(router);await rejects(()=>a,"MEDIA_REVOKED");
+ const guest=await b;ok(guest.publish===false&&!router.closed);
+ h.close();ok(router.closed);
+});
