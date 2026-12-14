@@ -112,3 +112,7 @@ LAB_START 可传 exileMode: OPEN 或 HIDDEN；仅房主，开局成功后本代�
 ## Stage 19 工程模式与结束反馈
 
 LAB_START 新增可选 boolean spyMode，省略为 EXTENDED=true 或其他 suite=false。任意开启间谍的工程局至少3人，EXTENDED 仍至少3人。大厅 lab.spyMode 与逐玩家对局帧 spyMode 同步，重置为 null。lab.lastEnd 保存上一代次及中性原因（HOST_RESET/PLAYER_LEFT/PLAYER_EXPIRED/ROOM_IDLE/RUNTIME_FAILURE），新局清空，不含任何玩家ID和私有结果。逐次投影身份核对失败返回 LAB_RUNTIME_FAILURE 503 并中止该工程局。正式 START 门禁不变。
+
+### Stage 21：任务内层回执
+
+STEP_TASK / STEP_DEFUSE 在当前 sessionId 下对最后已接受 actionSeq 只允许完全相同的 JSON action 重试。相同内层序号、不同 action 返回 TASK_SEQUENCE_CONFLICT（409），不消耗外层 LAB_ACTION seq；完成紧急点后保留的最终回执也遵守这一规则。与外层回执一致，JSON 字段顺序应保持一致。开始新任务失败时不会清除既有紧急任务最终回执。这是工程传输一致性约定，不是原版玩法参数。

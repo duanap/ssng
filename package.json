@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.20.0-dev",
+  "version": "0.21.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -25,6 +25,7 @@
     "verify:delivery": "node tools/verify-delivery.mjs",
     "test:command-fences": "node --test test/command-fences.test.mjs test/runtime-resilience.test.mjs test/lab-page-lifecycle.test.mjs test/delivery-runner.test.mjs",
     "test:room-runtime": "node --test test/room-runtime.test.mjs test/spy-mode.test.mjs test/runtime-resilience.test.mjs",
-    "test:fault-containment": "node --test test/fault-containment.test.mjs test/room-runtime.test.mjs test/runtime-resilience.test.mjs test/socket-sessions.test.mjs test/stream.test.mjs test/lab-realtime.test.mjs test/voice-room.test.mjs"
+    "test:fault-containment": "node --test test/fault-containment.test.mjs test/room-runtime.test.mjs test/runtime-resilience.test.mjs test/socket-sessions.test.mjs test/stream.test.mjs test/lab-realtime.test.mjs test/voice-room.test.mjs",
+    "test:ten-seat": "node --test test/ten-seat-matrix.test.mjs test/native-http-regression.test.mjs test/round.test.mjs test/sabotage.test.mjs"
   }
 }

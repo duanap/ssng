@@ -38,11 +38,12 @@ export class TaskBook {
     ensure(s && s.id===sessionId,'TASK_SESSION'); this.#assertEligible(actor,s.task,now);
     ensure(now>=s.now && now<s.expires,'TASK_EXPIRED');
     ensure(Number.isSafeInteger(seq) && seq>=1,'TASK_SEQUENCE');
-    if (seq===s.seq) return copy(s.ack);
+    let actionKey;try{actionKey=JSON.stringify(action);}catch{throw Error('INVALID_TASK_ACTION');}
+    if (seq===s.seq) {ensure(actionKey===s.actionKey,'TASK_SEQUENCE_CONFLICT');return copy(s.ack);}
     ensure(!s.done && seq===s.seq+1,'TASK_SEQUENCE');
     const next=s.definition.step(copy(s.data),copy(action),now);
     ensure(next && typeof next.done==='boolean' && Object.hasOwn(next,'data'),'INVALID_TASK_RESULT');
-    const draft={...s,data:next.data,seq,now,done:next.done};
+    const draft={...s,data:next.data,seq,now,done:next.done,actionKey};
     const ack=this.#view(draft); draft.ack=copy(ack);
     if (draft.done) draft.task.completed=true;
     this.#sessions.set(actor,draft); return ack;

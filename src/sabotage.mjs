@@ -32,16 +32,18 @@ export class Sabotage {
     const b=this.#bomb;
     ensure(b?.pending.has(point)&&!this.expired&&this.#eligible(actor,point,now)===true,"DEFUSE_FORBIDDEN");
     const task=b.tasks.find(t=>t.owner===actor&&b.lookup.get(t.id)===point);ensure(task,"DEFUSE_FORBIDDEN");
-    this.#receipts.delete(actor);return b.book.begin(actor,task.id,now);
+    const session=b.book.begin(actor,task.id,now);
+    this.#receipts.delete(actor);return session;
   }
   step(actor,session,seq,action,now){
+    let actionKey;try{actionKey=JSON.stringify(action);}catch{throw Error('INVALID_TASK_ACTION');}
     const old=this.#receipts.get(actor);
-    if(old&&old.session===session&&old.seq===seq)return copy(old.ack);
+    if(old&&old.session===session&&old.seq===seq){ensure(actionKey===old.actionKey,'TASK_SEQUENCE_CONFLICT');return copy(old.ack);}
     const b=this.#bomb;ensure(b?.pending.size&&!this.expired,"DEFUSE_FORBIDDEN");
     const ack=b.book.step(actor,session,seq,action,now);
     if(ack.done){
       const point=b.lookup.get(ack.taskId);b.pending.delete(point);
-      this.#receipts.set(actor,{session,seq,ack:copy(ack)});
+      this.#receipts.set(actor,{session,seq,actionKey,ack:copy(ack)});
       if(!b.pending.size)b.book.cancelAll();
     }
     return ack;
