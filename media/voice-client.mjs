@@ -98,7 +98,8 @@ export class VoiceClient {
   s.busy=true;let stream;
   try{
    // Called only from an explicit user gesture; request no camera.
-   stream=await this.#capture({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+   try{stream=await this.#capture({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});}
+   catch(err){this.#current(s);this.#notify("麦克风权限未授予");throw err;}
    this.#current(s);need(this.#policy.publish,"MICROPHONE_FORBIDDEN");
    const tracks=stream.getAudioTracks();need(tracks.length===1&&stream.getTracks().every(t=>t.kind==="audio"),"INVALID_MICROPHONE");
    s.microphone=stream;await this.#join(s);need(s.device.canProduce("audio"),"AUDIO_UNSUPPORTED");
@@ -106,7 +107,13 @@ export class VoiceClient {
    try{this.#current(s);s.producer=producer;tracks[0].addEventListener?.("ended",()=>{if(this.#state===s&&s.microphone===stream)void this.disable();},{once:true});}
    catch(err){closeResource(producer);throw err;}
    this.#notify("麦克风已开启");
-  }catch(err){stopStream(stream);await this.#abort(s,err);throw err;}finally{s.busy=false;}
+  }catch(err){
+   stopStream(stream);
+   // A permission denial happens before any send-side SFU resource exists.
+   // Keep an already working listen-only session alive so the user can retry.
+   if(stream!==undefined)await this.#abort(s,err);
+   throw err;
+  }finally{s.busy=false;}
  }
  async disable(){
   const s=this.#state;this.#enabled=false;this.#state=null;this.#clear(s);this.#notify("语音已关闭");

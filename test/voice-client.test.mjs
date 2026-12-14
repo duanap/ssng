@@ -9,9 +9,10 @@ function clientFixture(){
  const stream=()=>{const t=makeTrack();return {getAudioTracks:()=>[t],getTracks:()=>[t]};};
  const makeResource=extra=>{const r={closed:false,close(){this.closed=true;},...extra};resources.push(r);return r;};
  const transport=opts=>{
-  const handlers={};return makeResource({id:opts.id,on(name,fn){handlers[name]=fn;},async produce({track}){
+  const handlers={},resource=makeResource({id:opts.id,on(name,fn){handlers[name]=fn;},async produce({track}){
    await new Promise((r,j)=>handlers.connect({dtlsParameters:{}},r,j));const p=await new Promise((r,j)=>handlers.produce({kind:"audio",rtpParameters:{}},r,j));return makeResource({id:p.id,track});
   },async consume(info){await new Promise((r,j)=>handlers.connect({dtlsParameters:{}},r,j));return makeResource({id:info.id,track:makeTrack()});}});
+  resource.emit=(name,...args)=>handlers[name]?.(...args);return resource;
  };
  const client=new VoiceClient({call:async q=>{
   calls.push({...q});
@@ -28,3 +29,24 @@ test("microphone only requested explicitly, audio-only and leave closes tracks",
 test("epoch revoke during delayed permission request stops late microphone track",async()=>{const f=clientFixture();f.policy();await f.client.enable();let resolve;f.setCapture(()=>new Promise(r=>resolve=r));const p=f.client.startMicrophone();f.policy({e:2,p:false});const stream=f.stream();resolve(stream);await rejects(()=>p,"VOICE_REVOKED");ok(stream.getTracks()[0].stopped&&!f.client.microphone);ok(!f.calls.some(c=>c.type==="PRODUCE"));});
 test("receiver consumes only allowed audio, resumes after local setup, revokes immediately",async()=>{const f=clientFixture();f.setProducers([{owner:"a",id:"p1"},{owner:"hidden",id:"p2"}]);f.policy({p:false,sub:["a"]});await f.client.enable();eq(f.calls.filter(c=>c.type==="CONSUME").map(c=>c.owner),["a"]);eq(f.sinks.map(s=>s.owner),["a"]);ok(f.calls.findIndex(c=>c.type==="CONNECT")<f.calls.findIndex(c=>c.type==="RESUME"));f.policy({e:2,p:false});ok(f.sinks.every(s=>s.disposed)&&f.resources.every(r=>r.closed));await rejects(()=>f.client.startMicrophone(),"MICROPHONE_FORBIDDEN");});
 test("stale policy ignored, same epoch conflict shuts down",async()=>{const f=clientFixture();f.policy({e:2,p:true});await f.client.enable();await f.client.startMicrophone();eq(f.client.update({generation:1,epoch:1,publish:false,subscribe:[]}),false);ok(f.client.microphone);let caught=false;try{f.client.update({generation:1,epoch:2,publish:false,subscribe:[]});}catch(e){caught=e.message==="VOICE_POLICY_CONFLICT";}ok(caught&&f.tracks.every(t=>t.stopped)&&!f.client.enabled);});
+
+test("microphone permission denial preserves an active listen-only session and allows retry",async()=>{
+ const f=clientFixture();f.setProducers([{owner:"a",id:"p1"}]);f.policy({p:true,sub:["a"]});await f.client.enable();
+ ok(f.sinks.length===1&&!f.sinks[0].disposed);
+ f.setCapture(()=>Promise.reject(new Error("permission denied")));
+ let error;try{await f.client.startMicrophone();}catch(e){error=e;}
+ ok(error?.message==="permission denied");
+ ok(f.client.enabled&&!f.client.microphone&&!f.sinks[0].disposed);
+ ok(!f.calls.some(c=>c.type==="LEAVE"));
+ f.setCapture(()=>f.stream());await f.client.startMicrophone();ok(f.client.microphone);
+ await f.client.disable();ok(f.tracks.every(t=>t.stopped));
+});
+test("a late failed event from a revoked transport cannot abort the replacement epoch",async()=>{
+ const f=clientFixture();f.policy();await f.client.enable();await f.client.startMicrophone();
+ const oldSend=f.resources.find(r=>r.id==="send");ok(oldSend);
+ f.policy({e:2,p:true});ok(f.client.enabled&&!f.client.microphone);
+ oldSend.emit("connectionstatechange","failed");
+ await Promise.resolve();ok(f.client.enabled);
+ ok(!f.calls.some(c=>c.type==="LEAVE"));
+ await f.client.disable();
+});
