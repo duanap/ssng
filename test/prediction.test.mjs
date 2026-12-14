@@ -25,3 +25,9 @@ test("visibility gaps even at equal timestamps and teleports break interpolation
 test("archive four sliders need center tolerance, rejects bad value and preserves private state",()=>{const d=archiveDefinition({makeChallenge:()=>[0,100,30,70],tolerance:2,minGapMs:50});let s=d.create(0),v=d.view(s);v.values[0]=50;eq(d.view(s).values,[0,100,30,70]);throws(()=>d.step(s,{type:"SLIDE",index:4,value:50},0),"INVALID_ARCHIVE_ACTION");throws(()=>d.step(s,{type:"SLIDE",index:0,value:101},0),"INVALID_ARCHIVE_ACTION");let result;for(let i=0;i<4;i++){result=d.step(s,{type:"SLIDE",index:i,value:i===3?53:50},i*50);s=result.data;ok(!result.done);}throws(()=>d.step(s,{type:"SLIDE",index:3,value:50},151),"TASK_RATE");ok(d.step(s,{type:"SLIDE",index:3,value:52},200).done);});
 test("archive refuses already solved or invalid challenge",()=>{const d=archiveDefinition({makeChallenge:()=>[50,49,51,50],tolerance:2,minGapMs:50});throws(()=>d.create(0),"INVALID_ARCHIVE_CHALLENGE");throws(()=>archiveDefinition({makeChallenge:()=>[],tolerance:99,minGapMs:50}),"INVALID_ARCHIVE_POLICY");});
 test("offline collision compiler refuses screenshot-only anchors",()=>{throws(()=>compileCollisionCandidate({kind:"MAP_REFERENCE",rooms:[]}),"INVALID_CANDIDATE");});
+
+test("shared movement delta rejects finite inputs whose transform overflows",()=>{
+ throws(()=>movementDelta({x:1,z:0,yaw:0},Number.MAX_VALUE,Number.MAX_VALUE),"INVALID_MOVEMENT_DELTA");
+ throws(()=>movementDelta({x:0,z:0,yaw:0},Number.MAX_VALUE,Number.MAX_VALUE),"INVALID_MOVEMENT_DELTA");
+ eq(movementDelta({x:0,z:0,yaw:0},0,Number.MAX_VALUE),{x:0,z:0});
+});

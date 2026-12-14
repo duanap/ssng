@@ -231,3 +231,10 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Changed JavaScript modules and tests passed connector syntax parsing after import/export adaptation. Extracted dependency and scene validator checks passed as described above. The new createApp keep-alive test has not been executed because a complete checkout is unavailable.
 - GitHub and npm Registry DNS are still unavailable from the native container. Full `npm run check`, full `npm run test:delivery-tools`, full `npm run test:server-hardening`, optional subpackage builds, Playwright app run, real GLTFLoader/WebGL, real voice and phone acceptance remain unverified.
 - G1 map, G2 rules, G3 original task mechanics, G4 visual authorization and G5 production release remain closed. No map or model has been fabricated to bypass missing evidence.
+
+
+# SSNG engineering status: 2026-12-14 / stage 41 (generic collision adapter hardening)
+
+- Shared flat collision geometry now rejects more than 2048 walls and walls extending outside declared bounds, matching the existing candidate schema cap. It continues copying walls and returning isolated descriptors.
+- Shared movementDelta checks computed output coordinates, rejecting finite input values whose multiplication/rotation overflows to NaN/Infinity.
+- Added two pure Node tests (spatial bounds/copy isolation; movement overflow). These are generic adapter hardening only; no original geometry was inferred or changed. Not executed in full native suite in this constrained checkout.

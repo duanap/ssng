@@ -15,7 +15,7 @@ function segmentHits(a,b,r){
 }
 
 export function geometry({bounds,walls,radius}){
-  requireValue(rectValid(bounds)&&Array.isArray(walls)&&walls.every(rectValid)&&Number.isFinite(radius)&&radius>0&&bounds.maxX-bounds.minX>2*radius&&bounds.maxZ-bounds.minZ>2*radius,'INVALID_GEOMETRY');
+  requireValue(rectValid(bounds)&&Array.isArray(walls)&&walls.length<=2048&&walls.every(r=>rectValid(r)&&r.minX>=bounds.minX&&r.maxX<=bounds.maxX&&r.minZ>=bounds.minZ&&r.maxZ<=bounds.maxZ)&&Number.isFinite(radius)&&radius>0&&bounds.maxX-bounds.minX>2*radius&&bounds.maxZ-bounds.minZ>2*radius,'INVALID_GEOMETRY');
   const frame={minX:bounds.minX+radius,maxX:bounds.maxX-radius,minZ:bounds.minZ+radius,maxZ:bounds.maxZ-radius};
   const copyRect=r=>({minX:r.minX,maxX:r.maxX,minZ:r.minZ,maxZ:r.maxZ});
   const raw=walls.map(copyRect), originalBounds=copyRect(bounds), expanded=raw.map(r=>({minX:r.minX-radius,maxX:r.maxX+radius,minZ:r.minZ-radius,maxZ:r.maxZ+radius}));
@@ -50,5 +50,7 @@ export function movementDelta(input,speed,seconds){
  requireValue(input&&[input.x,input.z,input.yaw,speed,seconds].every(Number.isFinite)&&speed>=0&&seconds>=0,'INVALID_MOVEMENT_DELTA');
  const n=Math.hypot(input.x,input.z);requireValue(Number.isFinite(n),'INVALID_MOVEMENT_DELTA');
  const f=speed*seconds/Math.max(1,n),c=Math.cos(input.yaw),s=Math.sin(input.yaw);
- return {x:(input.x*c+input.z*s)*f,z:(input.z*c-input.x*s)*f};
+ const x=(input.x*c+input.z*s)*f,z=(input.z*c-input.x*s)*f;
+ requireValue(Number.isFinite(x)&&Number.isFinite(z),'INVALID_MOVEMENT_DELTA');
+ return {x,z};
 }

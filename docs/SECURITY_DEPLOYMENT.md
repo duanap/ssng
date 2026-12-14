@@ -76,3 +76,10 @@ HTTPS 证书有效，WebSocket 跨域禁止，必要 CSP、Permissions-Policy `m
 ## Stage 38：真实服务入口的 HTTP 连接复用
 
 请求体拒绝回归扩展至 createApp 入口，验证 chunked 413 与错误 Content-Type 415 后同一 Keep-Alive 连接可继续请求健康检查。保持 Node 默认请求超时和现有 body 字节上限，不放宽代理信任或 API 限流。
+
+
+## Stage 41：通用碰撞输入边界
+
+- 碰撞几何仅接受最多 2048 个 AABB 墙体，所有墙体必须落在外边界内；这与地图候选 schema 的 2048 上限一致。输入墙体在构造时复制，descriptor 仍返回隔离副本。
+- 共享 movementDelta 在有限输入乘积溢出成 NaN/Infinity 时明确拒绝，避免将无效变换继续交给服务端空间状态或本地预测。
+- 这些是通用几何适配器约束，不包含原版地图尺寸、墙体或坐标，也不构成原版地图验收。

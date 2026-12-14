@@ -86,3 +86,8 @@ Workspace/link package entries are rejected rather than silently skipped; option
 ## Stage 40：地图资产许可溯源字段
 
 地图 GLB 候选与角色 GLB 候选统一要求 `licenseRecord`：非空、最多 1024 字符且不含控制字符；结构审计仍要求对应 REVIEW 证据。该字段只保证存在可追溯的审计索引，不把文本声明自动等同于真实许可。现有 JSON-only 测试夹具已明确标注为 synthetic，不作为可发布素材。
+
+
+## Stage 41：纯几何边界回归
+
+`test/spatial.test.mjs` 增加墙体数量/外边界约束和描述符隔离测试；`test/prediction.test.mjs` 增加 movementDelta 有限输入溢出测试。无需 Rapier/WASM、Three.js 或原版地图即可执行。

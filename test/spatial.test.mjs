@@ -23,3 +23,12 @@ test("bounded catch-up, transactional multiplier validation and isolated snapsho
  const w=new SpatialState({geometry:g,players:[{id:"a",position:{x:10,z:10}},{id:"b",position:{x:20,z:20}}],now:0,policy:{speed:4,inputTtlMs:5000,maxCatchupMs:100,maxDistance:20}});
  w.input("a",{seq:1,x:1,z:0,yaw:0},0);w.input("b",{seq:1,x:1,z:0,yaw:0},0);throws(()=>w.tick(1000,{speedFor:id=>id==="b"?99:1}),"INVALID_SPEED_SCALE");eq(w.position("a"),{x:10,z:10});w.tick(1000);eq(w.position("a"),{x:10.4,z:10});const view=w.view("a");view.self.position.x=99;view.others[0].position.x=99;eq(w.position("a"),{x:10.4,z:10});eq(w.position("b"),{x:20.4,z:20});eq(w.view("a",{canObserve:()=>false}).others,[]);
 });
+
+test("collision geometry bounds wall count and copies every accepted wall",()=>{
+ const spec={bounds:{minX:0,maxX:20,minZ:0,maxZ:20},walls:[{minX:5,maxX:6,minZ:5,maxZ:6}],radius:.5};
+ const g=geometry(spec);spec.walls[0].minX=0;
+ const descriptor=g.descriptor();descriptor.walls[0].maxX=99;
+ eq(g.descriptor().walls,[{minX:5,maxX:6,minZ:5,maxZ:6}]);
+ throws(()=>geometry({...spec,walls:Array.from({length:2049},()=>({minX:1,maxX:2,minZ:1,maxZ:2}))}),"INVALID_GEOMETRY");
+ throws(()=>geometry({bounds:spec.bounds,walls:[{minX:-1,maxX:2,minZ:1,maxZ:2}],radius:.5}),"INVALID_GEOMETRY");
+});
