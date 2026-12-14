@@ -99,3 +99,7 @@ Actual Rapier WASM installation and acceptance are pending; the engine still use
 ## Stage 12: native HTTP verification and movement channel fix
 
 The actual dependency-free Node HTTP service now has a reproduced-and-fixed movement channel regression. All movement goes through labInput (HTTP /api/lab/input or the Socket.IO input event). LAB_ACTION with MOVE is rejected with USE_INPUT_CHANNEL. `npm run test:native-http` executes six real loopback HTTP tests including ten private streams, full task victory, recovery and release gates. The reconstructed Node.js subset passed 59/59, but the full repository and optional builds remain unverified. See docs/NATIVE_VALIDATION_STAGE12.md.
+
+## Stage 13: voice lifecycle fixes
+
+Voice permissions now require a fresh authenticated game snapshot. Local media is stopped on transport loss/replacement; shared router creation survives an individual seat leaving, and that seat's obsolete in-flight operations are rejected. Six added tests and restored existing voice/communication tests bring the reconstructed native subset to 78/78. Run `npm run test:voice-control` on a complete checkout. This command includes controller mocks, not actual audio transport acceptance. See docs/NATIVE_VALIDATION_STAGE13.md.

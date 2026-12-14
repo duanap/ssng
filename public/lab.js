@@ -1,6 +1,7 @@
 import {StreamParser} from './stream.js';
 import {SnapshotBuffer,InputState,joystickVector} from './lab-client.js';
 import {LocalPrediction} from './prediction.js';
+import {voicePolicyForFrame} from './voice-policy.js';
 import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
 import {auxiliaryControls,monitorSnapshot,monitorVisible} from './aux-controls.js';
 const $=id=>document.getElementById(id);
@@ -41,7 +42,7 @@ async function api(path,body,{signal,timeout=3500}={}){
   return data;
 }
 function halt(){prediction.stop();keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
-function closeStream(){const c=stream;stream=null;connected=false;const socket=activeSocket;activeSocket=null;c?.abort();socket?.close();}
+function closeStream(){const c=stream;stream=null;connected=false;const socket=activeSocket;activeSocket=null;c?.abort();socket?.close();if(voiceClient||voiceBusy)void stopVoice();}
 function resetState(){socketFailedGeneration=0;replacedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();prediction.clear();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
 function accept(frame){
   if(lobby?.lab&&frame.generation<lobby.lab.generation||frame.generation===replacedGeneration)return false;
@@ -91,7 +92,7 @@ async function openStream(generation){
           ownedSocket=module.createLabSocket({token,generation,onFrame:frame=>{
             if(stream!==c||c.signal.aborted)return;
             last=performance.now();accept(frame);status('已连接 · Socket.IO');
-          },onClose:code=>{socketEndCode=code;if(stream===c&&code==='TRANSPORT_REPLACED'){replacedGeneration=generation;connected=false;halt();}end();}});
+          },onClose:code=>{socketEndCode=code;if(stream===c){connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();if(code==='TRANSPORT_REPLACED')replacedGeneration=generation;}end();}});
           activeSocket=ownedSocket;
         });
       }catch{/* The optional bundle may be unavailable. */}
@@ -115,7 +116,7 @@ async function openStream(generation){
       }
     }
   }catch{/* polling fallback */}
-  finally{clearInterval(watch);c.abort();if(activeSocket===ownedSocket)activeSocket=null;ownedSocket?.close();if(stream===c){stream=null;connected=false;halt();if(replacedGeneration===generation){status('此会话已在其他连接打开');notice('请返回房间或刷新页面重新连接');}else{status('正在重连');void pollState();}}}
+  finally{clearInterval(watch);c.abort();if(activeSocket===ownedSocket)activeSocket=null;ownedSocket?.close();if(stream===c){stream=null;connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();if(replacedGeneration===generation){status('此会话已在其他连接打开');notice('请返回房间或刷新页面重新连接');}else{status('正在重连');void pollState();}}}
 }
 async function control(type){
   if(commandBusy||!lobby)return;commandBusy=true;render();
@@ -274,9 +275,7 @@ function renderTask(r){
   }
 }
 function currentVoicePolicy(){
-  const f=snapshots.latest,c=f?.state.communication;
-  if(!lobby?.lab?.voice||!lobby.lab.active||f?.generation!==lobby.lab.generation||!c)return null;
-  return {generation:f.generation,epoch:c.epoch,publish:c.canPublish,subscribe:c.canSubscribe};
+  return voicePolicyForFrame(snapshots.latest,lobby,{connected,hidden:document.hidden,disposed,now:performance.now(),receivedAt:lastFrameAt,replacedGeneration});
 }
 function voiceStatus(text){$('voice-status').textContent=text;voiceButtons();}
 function voiceButtons(){
@@ -422,7 +421,7 @@ $('refresh').addEventListener('click',()=>void fetchLobby());
 $('cancel-task').addEventListener('click',()=>void action({type:'CANCEL_TASK'}));
 $('text-form').addEventListener('submit',e=>{e.preventDefault();const c=snapshots.latest?.state.communication,text=$('text').value.trim();if(!c?.canPublish||!text)return;void action({type:'TEXT',epoch:c.epoch,text});$('text').value='';});
 $('note-form').addEventListener('submit',e=>{e.preventDefault();const target=$('note-target').value;if(target)void action({type:'NOTE',target,text:$('note').value});});
-setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollState();if(voiceClient?.enabled)void voiceClient.refresh();}},1000);
+setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollState();if(currentVoicePolicy()&&voiceClient?.enabled)void voiceClient.refresh();else if(voiceClient||voiceBusy&&!currentVoicePolicy())void stopVoice();}},1000);
 setInterval(()=>void pump(),67);
 setInterval(()=>{if(!document.hidden){if(performance.now()-lastFrameAt>1200&&snapshots.latest){connected=false;halt();status(snapshots.latest.generation===replacedGeneration?'此会话已在其他连接打开':'正在重连');}render();}},100);
 setInterval(()=>{const r=snapshots.latest?.state.round;if(!document.hidden&&connected&&!commandBusy&&r?.phase==='ACTION'&&r.activeDefuse&&Number.isFinite(r.activeDefuse.challenge.value))taskStep('defuse',r.activeDefuse,{type:'UPDATE'});},250);

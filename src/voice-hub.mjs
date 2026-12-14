@@ -22,20 +22,24 @@ export class VoiceHub{
  async #entry(ctx,stamp){
   this.#check(ctx,stamp);let e=this.#entries.get(ctx.room);
   if(!e){
-   e={generation:ctx.generation,sfu:null,pending:null};this.#entries.set(ctx.room,e);
+   e={generation:ctx.generation,sfu:null,pending:null,seatVersions:new Map()};this.#entries.set(ctx.room,e);
    const entry=e;entry.pending=(async()=>{
     let router;
     try{router=await this.#factory();const p=this.#policies.get(ctx.room);need(!this.#closed&&this.#entries.get(ctx.room)===entry&&p?.generation===entry.generation,"MEDIA_REVOKED");entry.sfu=new VoiceSfu({router,transportOptions:this.#options});entry.sfu.sync(p);return entry.sfu;}
     catch(err){if(entry.sfu)entry.sfu.close();else try{router?.close();}catch{}if(this.#entries.get(ctx.room)===entry)this.#entries.delete(ctx.room);throw err;}
    })();
   }
-  const s=e.sfu??await e.pending;this.#check(ctx,stamp);need(this.#entries.get(ctx.room)===e&&!s.closed,"MEDIA_REVOKED");return s;
+  const version=e.seatVersions.get(ctx.actor)??0;
+  const s=e.sfu??await e.pending;const lease={entry:e,s,version};this.#current(ctx,stamp,lease);return lease;
+ }
+ #current(ctx,stamp,{entry,s,version}){
+  this.#check(ctx,stamp);need(this.#entries.get(ctx.room)===entry&&!s.closed&&(entry.seatVersions.get(ctx.actor)??0)===version,"MEDIA_REVOKED");
  }
  async request(ctx,request){
   need(request&&typeof request==="object"&&!Array.isArray(request)&&["JOIN","CREATE_TRANSPORT","CONNECT","PRODUCE","CONSUME","RESUME","LEAVE"].includes(request.type),"INVALID_MEDIA_REQUEST");
   const stamp={generation:request.generation,epoch:request.epoch};this.#check(ctx,stamp);
-  if(request.type==="LEAVE"){const e=this.#entries.get(ctx.room);if(!e)return {left:true};if(!e.sfu){this.#drop(ctx.room,e);return {left:true};}return e.sfu.leave(ctx.actor,stamp);}
-  const s=await this.#entry(ctx,stamp),id=ctx.actor;let result;
+  if(request.type==="LEAVE"){const e=this.#entries.get(ctx.room);if(!e)return {left:true};e.seatVersions.set(ctx.actor,(e.seatVersions.get(ctx.actor)??0)+1);if(!e.sfu)return {left:true};return e.sfu.leave(ctx.actor,stamp);}
+  const lease=await this.#entry(ctx,stamp);this.#current(ctx,stamp,lease);const s=lease.s,id=ctx.actor;let result;
   switch(request.type){
    case "JOIN":result=s.join(id,stamp);break;
    case "CREATE_TRANSPORT":result=await s.createTransport(id,stamp,request.direction);break;
@@ -44,7 +48,7 @@ export class VoiceHub{
    case "CONSUME":result=await s.consume(id,stamp,request);break;
    case "RESUME":result=await s.resumeConsumer(id,stamp,request);break;
   }
-  this.#check(ctx,stamp);return result;
+  this.#current(ctx,stamp,lease);return result;
  }
  close(){if(this.#closed)return;this.#closed=true;for(const [room,e] of this.#entries)this.#drop(room,e);this.#policies.clear();}
 }

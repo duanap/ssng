@@ -25,3 +25,7 @@ VoiceHub 每个对局独立 router，VoiceSfu 以 generation/epoch 为授权围�
 本轮用模拟 mediasoup router/transport 与模拟浏览器 Device、媒体轨道验证信令和撤权逻辑；未实际安装、构建或启动真实 worker，也未验证音频包、浏览器麦克风、ICE/DTLS、音频自动播放、TURN、iOS 或 Android。coturn、公网部署、语音质量与长时稳定性仍待正式实现和验收。没有录音、不持久化语音内容。
 
 技术资料： https://mediasoup.org/documentation/v3/communication-between-client-and-server/ 、 https://mediasoup.org/documentation/v3/mediasoup/api/ 、 https://mediasoup.org/documentation/v3/mediasoup-client/api/ 。
+
+## Stage 13 lifecycle update
+
+Browser voice policy is usable only while the current authenticated seat and generation have a connected, foreground, non-replaced game snapshot younger than 1200ms. On loss the existing local disable path stops microphone tracks and closes transports, attempts LEAVE, and requires manual re-enable. Do not interpret this client-side safeguard as server-enforced per-device token revocation. VoiceHub tracks per-seat leave versions across asynchronous room-router creation and dispatch; peer seats no longer lose their shared pending router. Six regression tests were added. Actual media worker, browser and TURN acceptance remain pending.
