@@ -19,7 +19,7 @@ const roleName={SOLDIER:'特种兵',IMPOSTOR:'内鬼',SPY:'双面间谍'};
 const phaseName={ACTION:'行动',MEETING:'会议',ENDED:'已结束'};
 const colors={red:'红色',green:'绿色',blue:'蓝色'};
 const outcomeName={SOLDIER_TASKS:'完成任务',ALL_IMPOSTORS_OUT:'内鬼全部出局',ALL_SOLDIERS_OUT:'特种兵全部出局',ACTION_TIMEOUT:'行动超时',BOMB_TIMEOUT:'紧急任务超时'};
-const errors={LAB_NOT_READY:'请先返回房间，让所有人准备',LAB_GENERATION:'测试局已改变',SESSION_EXPIRED:'会话已过期，请返回房间',LAB_NOT_STARTED:'尚未开局',TASK_FORBIDDEN:'请靠近任务或关闭当前任务',MEETING_FORBIDDEN:'当前不可召开会议',ELIMINATION_FORBIDDEN:'距离、身份或冷却条件未满足',DEFUSE_FORBIDDEN:'请靠近紧急任务点',COMMUNICATION_FORBIDDEN:'当前无发言权限',TEXT_RATE:'发言太快',TASK_RATE:'操作太快',INPUT_RATE:'输入频率过高'};
+const errors={LAB_NOT_READY:'请先返回房间，让所有人准备',LAB_GENERATION:'测试局已改变',SESSION_EXPIRED:'会话已过期，请返回房间',LAB_NOT_STARTED:'尚未开局',TASK_FORBIDDEN:'请靠近任务或关闭当前任务',MEETING_FORBIDDEN:'当前不可召开会议',ELIMINATION_FORBIDDEN:'距离、身份或冷却条件未满足',DEFUSE_FORBIDDEN:'请靠近紧急任务点',COMMUNICATION_FORBIDDEN:'当前无发言权限',TEXT_RATE:'发言太快',TASK_RATE:'操作太快',INPUT_RATE:'输入频率过高',VOTE_WINDOW:'投票轮次已变化，请重新选择',TASK_SESSION:'任务会话已变化，请重新打开'};
 function notice(s=''){$('message').textContent=s;}
 function status(s){$('connection').textContent=s;}
 function name(id){return lobby?.players.find(p=>p.id===id)?.name??String(id??'').slice(0,6);}
@@ -131,7 +131,7 @@ async function control(type){
   const ticket=fence.ticket();commandBusy=true;render();
   try{
     const body={type};
-    if(type==='LAB_START'){body.suite=$('lab-suite').value;body.exileMode=$('exile-mode').value;}
+    if(type==='LAB_START'){body.generation=lobby.lab.generation;body.suite=$('lab-suite').value;body.exileMode=$('exile-mode').value;}
     if(type==='LAB_RESET')body.generation=snapshots.latest?.generation??lobby.lab.generation;
     const result=await api('lab/command',body);
     if(!pageCurrent(ticket))return;
@@ -391,7 +391,7 @@ function render(){
   renderTask(r);
   $('meeting').hidden=r.phase!=='MEETING';const m=r.meeting;
   $('meeting-status').textContent=m?(m.phase==='SPEECH'?'发言：'+name(m.speaker):'投票')+' · '+sec(m.deadline-spatial.at)+' 秒':'已淘汰，不参加活人会议';
-  const vote=target=>{if(fresh()&&currentVote(snapshots.latest,{generation:f.generation,deadline:m?.deadline,target}))void action({type:'VOTE',target});};
+  const vote=target=>{if(fresh()&&currentVote(snapshots.latest,{generation:f.generation,deadline:m?.deadline,target}))void action({type:'VOTE',target,voteDeadline:m.deadline});};
   keyed('votes',JSON.stringify([f.generation,m?.deadline,m?.phase,m?.voted,m?.voters,m?.ownVote,commandBusy,live]),()=>m?.phase==='VOTE'?m.voted?[paragraph('已投票：'+(m.ownVote?name(m.ownVote):'弃权'))]:[...m.voters.filter(id=>id!==r.self.id).map(id=>btn(name(id),()=>vote(id),commandBusy||!live)),btn('弃权',()=>vote(null),commandBusy||!live,'secondary')]:[]);
   $('result').hidden=r.phase!=='ENDED';$('outcome').textContent=r.outcome?(roleName[r.outcome.winner]??r.outcome.winner)+' 胜利 · '+(outcomeName[r.outcome.reason]??r.outcome.reason):'';
   $('communication-status').textContent=c?.canPublish?'允许文字发言':'当前无发言权限；实时音频未接入';$('text').disabled=!c?.canPublish;$('send-text').disabled=!c?.canPublish;
@@ -434,7 +434,7 @@ $('exile-mode').addEventListener('change',render);
 $('start').addEventListener('click',()=>void control('LAB_START'));
 $('reset').addEventListener('click',()=>void control('LAB_RESET'));
 $('refresh').addEventListener('click',()=>void fetchLobby());
-$('cancel-task').addEventListener('click',()=>void action({type:'CANCEL_TASK'}));
+$('cancel-task').addEventListener('click',()=>{const active=activeChallenge(snapshots.latest?.state.round);if(active)void action({type:'CANCEL_TASK',sessionId:active.session.sessionId});});
 $('text-form').addEventListener('submit',async e=>{e.preventDefault();const c=snapshots.latest?.state.communication,field=$('text'),draft=field.value,text=draft.trim();if(!c?.canPublish||!text||!fresh())return;const ticket=fence.ticket();if(await action({type:'TEXT',epoch:c.epoch,text})&&pageCurrent(ticket)&&field.value===draft)field.value='';});
 $('note-form').addEventListener('submit',e=>{e.preventDefault();const target=$('note-target').value;if(target)void action({type:'NOTE',target,text:$('note').value});});
 setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollState();if(currentVoicePolicy()&&voiceClient?.enabled)void voiceClient.refresh();else if(voiceClient||voiceBusy&&!currentVoicePolicy())void stopVoice();}},1000);

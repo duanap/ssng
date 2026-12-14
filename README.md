@@ -119,3 +119,7 @@ Run `npm run scene:verify -- /path/to/candidate` to audit map.json, actor.json a
 ## Stage 17: lab page lifecycle
 
 Obsolete requests no longer revive a backgrounded/reset/replaced page; live actions and HUD use the matching authenticated generation and seat. Previous meeting vote controls cannot target a later vote. Text drafts survive failed acknowledgements. Run `npm run test:lab-page` for the new focused regressions. See docs/LAB_PAGE_LIFECYCLE.md. No real browser or optional runtime build is claimed.
+
+## 0.18.0-dev 连续验收
+
+`npm run verify:delivery` 一次遍历独立验收步骤，记录 PASS/FAIL/BLOCKED，失败不提前停止其他步骤。可加 `-- --browser`。不自动安装、合并、部署或开放正式游戏。协议升级要求 LAB_START.generation、VOTE.voteDeadline、CANCEL_TASK.sessionId；客户端和服务端须一起更新。实际验证范围见 [DELIVERY_VALIDATION](docs/DELIVERY_VALIDATION.md)。

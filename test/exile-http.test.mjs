@@ -18,15 +18,15 @@ for(const mode of ['OPEN','HIDDEN'])test('native HTTP: '+mode+' exile disclosure
  const a=await request('/api/create',{name:'Host'},undefined,201),all=[a];
  for(let i=1;i<4;i++)all.push(await request('/api/join',{name:'P'+i,code:a.state.code},undefined,201));
  for(const p of all)await request('/api/command',{type:'READY',value:true},p.token);
- assert.equal((await request('/api/lab/command',{type:'LAB_START',exileMode:'INVALID'},a.token,400)).error,'INVALID_EXILE_MODE');
- const start=await request('/api/lab/command',{type:'LAB_START',suite:'FULL',exileMode:mode},a.token);
+ assert.equal((await request('/api/lab/command',{type:'LAB_START',generation:0,exileMode:'INVALID'},a.token,400)).error,'INVALID_EXILE_MODE');
+ const start=await request('/api/lab/command',{type:'LAB_START',generation:0,suite:'FULL',exileMode:mode},a.token);
  assert.equal(start.exileMode,mode);
- assert.equal((await request('/api/lab/command',{type:'LAB_START',exileMode:mode==='OPEN'?'HIDDEN':'OPEN'},a.token,409)).error,'LAB_IN_PROGRESS');
+ assert.equal((await request('/api/lab/command',{type:'LAB_START',generation:0,exileMode:mode==='OPEN'?'HIDDEN':'OPEN'},a.token,409)).error,'LAB_IN_PROGRESS');
  const seq=new Map(all.map(p=>[p.token,0]));
  const act=async(p,message)=>request('/api/lab/command',{type:'LAB_ACTION',generation:start.generation,seq:seq.set(p.token,seq.get(p.token)+1).get(p.token),message},p.token);
  await act(all[1],{type:'MEET',kind:'HALL'});
  now=12000;rooms.tickLabs();
- for(const p of all)await act(p,{type:'VOTE',target:p===a?null:a.state.self.id});
+ for(const p of all){const v=await request('/api/lab/state',undefined,p.token);await act(p,{type:'VOTE',target:p===a?null:a.state.self.id,voteDeadline:v.state.round.meeting.deadline});}
  for(const p of all){
   const f=await request('/api/lab/state',undefined,p.token);
   assert.equal(f.exileMode,mode);

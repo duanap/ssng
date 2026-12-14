@@ -16,7 +16,7 @@ function fixture(){
  const hub=new VoiceHub({routerFactory:async()=>{const r=fakeRouter();routers.push(r);return r.router;},transportOptions:{}});
  const rooms=new Rooms({now:()=>now,labFactory:(r,t)=>createFixtureMatch(r,t,{random:()=>0})});rooms.setMediaObserver(p=>hub.sync(p));
  const a=rooms.create("Host"),b=rooms.join(a.state.code,"B"),c=rooms.join(a.state.code,"C");
- for(const p of [a,b,c])rooms.command(p.token,{type:"READY",value:true});const g=rooms.labCommand(a.token,{type:"LAB_START"}).generation;
+ for(const p of [a,b,c])rooms.command(p.token,{type:"READY",value:true});const g=rooms.labCommand(a.token,{type:"LAB_START",generation:0}).generation;
  return {rooms,hub,routers,a,b,c,g,advance:ms=>now+=ms,ctx:p=>rooms.labMediaContext(p.token),action:(p,seq,message)=>rooms.labCommand(p.token,{type:"LAB_ACTION",generation:g,seq,message}),call:(ctx,type,body={})=>hub.request(ctx,{type,generation:ctx.generation,epoch:ctx.epoch,...body})};
 }
 test("game speaker changes synchronously revoke actual SFU-controller resources and room reset closes router",async()=>{

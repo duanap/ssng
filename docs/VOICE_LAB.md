@@ -29,3 +29,7 @@ VoiceHub 每个对局独立 router，VoiceSfu 以 generation/epoch 为授权围�
 ## Stage 13 lifecycle update
 
 Browser voice policy is usable only while the current authenticated seat and generation have a connected, foreground, non-replaced game snapshot younger than 1200ms. On loss the existing local disable path stops microphone tracks and closes transports, attempts LEAVE, and requires manual re-enable. Do not interpret this client-side safeguard as server-enforced per-device token revocation. VoiceHub tracks per-seat leave versions across asynchronous room-router creation and dispatch; peer seats no longer lose their shared pending router. Six regression tests were added. Actual media worker, browser and TURN acceptance remain pending.
+
+### 0.18.0-dev 语音故障隔离
+
+VoiceHub 关闭、策略同步异常或可选 worker 故障时，HTTP 服务撤销 voice 能力、释放资源，保留房间和 HTTP/NDJSON 游戏。已在途旧信令不得重新激活语音。语音不自动重启；重新启用需服务重启。此轮为实际 HTTP 加故障注入测试，未启动真实媒体 worker。

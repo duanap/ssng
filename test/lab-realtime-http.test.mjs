@@ -13,7 +13,7 @@ test('native HTTP: lab page, independent input and authenticated snapshots', {ti
   const page=await fetch(url+'/lab');assert.equal(page.status,200);assert.match(await page.text(),/工程对局/);
   const a=await(await post('/api/create',{name:'A'})).json(),b=await(await post('/api/join',{code:a.state.code,name:'B'})).json();
   for(const p of [a,b])await post('/api/command',{type:'READY',value:true},p.token);
-  const g=(await(await post('/api/lab/command',{type:'LAB_START'},a.token)).json()).generation;
+  const g=(await(await post('/api/lab/command',{type:'LAB_START',generation:0},a.token)).json()).generation;
   assert.equal((await fetch(url+'/api/lab/stream')).status,401);
   const resp=await fetch(url+'/api/lab/stream',{headers:{Authorization:'Bearer '+b.token},signal:controller.signal});assert.equal(resp.status,200);
   const parser=new StreamParser(),reader=resp.body.getReader();let frame,frames=[];

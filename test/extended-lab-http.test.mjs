@@ -14,7 +14,7 @@ test('extended profile HTTP permission projection and anonymous monitor', {timeo
  const c=await(await post('/api/join',{name:'C',code:a.state.code})).json();
  for(const p of [a,b,c])assert.equal((await post('/api/command',{type:'READY',value:true},p.token)).status,200);
  assert.equal((await fetch(url+'/aux-controls.js')).status,200);
- const g=await(await post('/api/lab/command',{type:'LAB_START',suite:'EXTENDED'},a.token)).json();
+ const g=await(await post('/api/lab/command',{type:'LAB_START',generation:0,suite:'EXTENDED'},a.token)).json();
  const state=async p=>(await fetch(url+'/api/lab/state',{headers:{Authorization:'Bearer '+p.token}})).json();
  const bv=await state(b),cv=await state(c);
  assert.equal(g.suite,'EXTENDED');assert.equal(g.state.round.self.role,'IMPOSTOR');

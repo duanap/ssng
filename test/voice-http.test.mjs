@@ -12,7 +12,7 @@ test('voice HTTP is opt-in and uses authenticated actor, not caller fields', {ti
  const post=(path,body,token,extra={})=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...extra},body:JSON.stringify(body)});
  const a=await(await post('/api/create',{name:'A'})).json(),b=await(await post('/api/join',{name:'B',code:a.state.code})).json();
  for(const p of [a,b])await post('/api/command',{type:'READY',value:true},p.token);
- const s=await(await post('/api/lab/command',{type:'LAB_START'},a.token)).json();
+ const s=await(await post('/api/lab/command',{type:'LAB_START',generation:0},a.token)).json();
  assert.equal((await post('/api/lab/voice',{type:'JOIN'},null)).status,401);
  assert.equal((await post('/api/lab/voice',{type:'JOIN'},a.token,{'X-Forwarded-For':'192.0.2.1'})).status,404);
  const r=await(await post('/api/lab/voice',{type:'JOIN',actor:b.state.self.id,generation:s.generation,epoch:s.state.communication.epoch},a.token)).json();

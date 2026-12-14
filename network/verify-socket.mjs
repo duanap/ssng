@@ -20,7 +20,7 @@ async function fixture(t,enabled=true){
  t.after(async()=>{for(const c of clients)c.close();await new Promise(resolve=>server.close(resolve));});
  const a=rooms.create('A'),b=rooms.join(a.state.code,'B');
  for(const p of [a,b])rooms.command(p.token,{type:'READY',value:true});
- const generation=rooms.labCommand(a.token,{type:'LAB_START'}).generation;
+ const generation=rooms.labCommand(a.token,{type:'LAB_START',generation:0}).generation;
  const open=(p,g=generation)=>{
   const frames=[],errors=[],client=openLabSocket({socketFactory:opts=>io(base,opts),token:p.token,generation:g,onFrame:f=>frames.push(f),onClose:c=>errors.push(c)});
   clients.push(client);return {client,frames,errors};

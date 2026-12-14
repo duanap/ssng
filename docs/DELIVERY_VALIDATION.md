@@ -1,0 +1,48 @@
+# Stage 18: 连续验收与故障隔离
+
+## 执行方式
+
+需要完整仓库和 Node.js 22+。各可选包应先按各自说明安装锁定版本的依赖。本工具不会自动安装。
+
+```sh
+npm run test:command-fences
+npm run verify:delivery
+npm run verify:delivery -- --browser
+```
+
+按计划依次执行 root check、scene build、HUD build、Socket.IO build/native、voice build、Rapier native；传入 --browser 时再执行浏览器大厅检查。每个独立步骤记录 PASS、FAIL 或 BLOCKED；缺依赖或某一步失败不会跳过其余独立检查。退出码 0 = 已选步骤全部通过，1 = 存在失败，2 = 无失败但有阻塞。每项有超时。依赖预检检查已安装包的版本，而非仅检查目录存在。浏览器检查不等于真机或真实语音测试。即使全部 PASS，productionAllowed 仍为 false。
+
+## 协议升级
+
+LAB_START 必须携带当前 lobby.lab.generation；VOTE 消息必须携带当前 meeting.deadline 对应的 voteDeadline；CANCEL_TASK 消息必须携带当前 activeTask/activeDefuse.sessionId。三项服务端校验都不可省略。旧工程调用方须同时升级。详见 NETWORK_PROTOCOL.md。
+
+## 本轮执行证据
+
+- Node.js 22.16.0：27/27；既有 18 项（场景资源包 8、明暗牌显示 4、生命周期辅助 6），新增 runtime-resilience 5、delivery-runner 4。实际运行 Node HTTP、NDJSON 和 Rooms，使用故障注入 match/voice double；本地仅为重建子集，未调用的 CLI fixture import 为本地 stub，未上传该 stub。runner 测试为步骤执行注入和实际文件预检，不是全部构建的真实执行。
+- 连接器 JS：60 项不重复用例通过。4 项 command-fences（实际 fixture 域模块）、15 项房间/完整任务/扩展房间、12 项预测/实时/对局会话、5 项明暗牌、7 项页面生命周期、8 项 HUD、3 项 socket-room、6 项 voice-room/hub。按本轮候选修订分组执行；新增四项 command-fences 在原子开局修复后复跑。使用确定性随机/哈希/clone 替代和 DOM/fetch/timer 模拟，不计为原生浏览器或真实网络验收。
+- 共 87 项不同用例执行通过。新增 15 项根测试，声明 236 根 / 239 含可选。未运行完整根套件；不能将声明数量当作通过数量。
+
+## 本地已核对的 Git blob 哈希
+
+```text
+41254332b1faf87bf4394f8d49fb57dfc567cdbc client3d/scene-bundle.mjs
+ba693789a3d1b772be51ee0793ab81ec0581ec80 client3d/scene-package.mjs
+09ac7b672ff09430c1d2517a1e234cacef164d63 public/exile-mode.js
+37947c24d7bd042a0a1bde2a7082f9e5a974b915 public/lab-lifecycle.js
+87bfb2206447bf716cc3c3b32441843c58af034d src/lab-stream.mjs
+f2ab33f67b17f0e9f687b46bedb8bb917da36840 src/room-stream.mjs
+3fcbde746437a3550cb6dc9c788e6f60d98bb241 src/rooms.mjs
+b57e32151c64a52a8218545c8b11e0b10811d131 src/rules.mjs
+7707af669e4c36ce1bcb7e06eca788b535e0288c src/scene-candidate.mjs
+847e10e4a9ac16c38b7b661b26d88a7e5e08431a src/server.mjs
+ab9539b9e74205081d07c6384d02d90229b1efd2 src/socket-sessions.mjs
+2eb19761ae7cce5f6a915c2201185324109bb2b4 test/delivery-runner.test.mjs
+d65e99e877fa43e74e11d7269138b20a792e6a32 test/exile-display.test.mjs
+fdda70285e9c08b12f975e9b9148c03527d69b52 test/lab-lifecycle.test.mjs
+7e4f172ae3cee1cc62b48bb020ed4d90bc83ef6d test/runtime-resilience.test.mjs
+820c455548e746ab7735c4122c03b8223fc1bee4 test/scene-bundle.test.mjs
+be8ed8129113cc6cabec1017b9c5f48d5a664900 tools/verify-delivery.mjs
+dcc26737da4a95b7579c859e5ecb5769e400ebde tools/verify-scene-package.mjs
+```
+
+以上 18 个文件均以 git hash-object 对本地原生测试相关源码核验并与候选 Git 树逐项比较。完整仓库下载及 npm 依赖仍受 DNS 阻塞；没有验证真实 WebRTC、Three.js、Socket.IO 或 Rapier 运行。历史浏览器环境存在管理策略阻止启动的问题，本轮未声称重新验收浏览器。

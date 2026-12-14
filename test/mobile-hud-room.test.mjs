@@ -8,7 +8,7 @@ function fixture(n=4,suite="EXTENDED"){
  let now=0;const rooms=new Rooms({now:()=>now,offlineMs:60000,graceMs:90000,labFactory:(r,t,options)=>createFixtureMatch(r,t,{...options,random:()=>0})});
  const a=rooms.create("Host"),all=[a,...Array.from({length:n-1},(_,i)=>rooms.join(a.state.code,"P"+i))];
  for(const p of all)rooms.command(p.token,{type:"READY",value:true});
- const start=rooms.labCommand(a.token,{type:"LAB_START",suite}),generation=start.generation;
+ const start=rooms.labCommand(a.token,{type:"LAB_START",generation:0,suite}),generation=start.generation;
  const state=p=>rooms.labState(p.token);
  const context=()=>({connected:true,now,receivedAt:now,busy:false,players:rooms.state(a.token).players});
  return {rooms,a,all,generation,state,context,advance:ms=>{now+=ms;rooms.tickLabs();},hud:p=>mobileHud(state(p),context()),intent:(p,q)=>{

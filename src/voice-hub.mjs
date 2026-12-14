@@ -4,6 +4,7 @@ function need(ok,code){if(!ok)throw Error(code);}
 export class VoiceHub{
  #factory;#options;#policies=new Map();#entries=new Map();#closed=false;
  constructor({routerFactory,transportOptions}){need(typeof routerFactory==="function"&&transportOptions&&typeof transportOptions==="object","INVALID_VOICE_HUB");this.#factory=routerFactory;this.#options=transportOptions;}
+ get closed(){return this.#closed;}
  #drop(room,entry){if(this.#entries.get(room)===entry)this.#entries.delete(room);entry.sfu?.close();}
  sync(list){
   if(this.#closed)return;

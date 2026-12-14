@@ -31,7 +31,7 @@ npm start
 | POST /api/create | name | 建立房间 |
 | POST /api/join | code, name | 加入房间 |
 | POST /api/command | type: READY, value: true | 准备 |
-| POST /api/lab/command | type: LAB_START | 仅房主、全员在线且准备，返回 generation |
+| POST /api/lab/command | type: LAB_START, generation | 仅房主、全员在线且准备，返回 generation |
 | GET /api/lab/state | 无 | 本人私有对局快照、generation、lastSequence |
 | POST /api/lab/command | type: LAB_ACTION, generation, seq, message | 权威执行 |
 | POST /api/lab/command | type: LAB_RESET, generation | 房主结束工程局，清除准备状态 |
@@ -68,7 +68,7 @@ npm run lab
 - 支持电线、紧急光标、技能、报告、会议发言、投票、文字和私人笔记、结算及重置；普通任务与紧急任务不同时开启，开启任务时服务端立即清除当前移动输入。刷新后恢复自己的活动任务会话。默认夹具只有电线和紧急光标任务，其他任务判定器和能力仍由独立集成测试覆盖。
 - `GET /api/lab/stream`：Bearer 认证，NDJSON `{type:'state',state:...}`，目标 50ms 一帧；服务器每轮对各活跃对局推进一次并独立投影。快照新增 revision；客户端拒绝旧 generation/revision/时间，移出视野的玩家立即消失，不外推。
 - `POST /api/lab/input`：Bearer 认证，JSON `{generation,seq,x,z,yaw}`。独立移动序号（从 ackSeq+1 开始），不消耗 LAB_ACTION 外层序号；每会话最短 30ms，客户端约 67ms 发送，单请求在途，异常后重新取最新意图。移动过期由服务器处理，不信任客户端坐标。
-- `LAB_ACTION.message` 新增 `{type:'CANCEL_TASK'}`，清除本人普通/紧急任务会话。快照新增 activeTask/activeDefuse（仅本人）、nearby、navigation。不得把测试坐标当成原版地图。
+- `LAB_ACTION.message` 新增 `{type:'CANCEL_TASK',sessionId}`，清除本人匹配的普通/紧急任务会话。快照新增 activeTask/activeDefuse（仅本人）、nearby、navigation。不得把测试坐标当成原版地图。
 - 转入后台、指针取消、失去焦点会清除客户端输入；服务器仍执行输入超时、会议/任务和离线停止。快照流失效后回退低频 HTTP 查询，恢复时重新订阅。目标频率为工程配置，未进行真实带宽或多人浏览器性能验收。
 
 正式 START、生产启动和原版复刻验收门禁仍关闭。当前实现为独立无依赖实验界面，不改变 Vue/Three.js/Rapier/Socket.IO/WebRTC 的正式技术路线。
@@ -105,3 +105,7 @@ LAB_START 接收可选 suite（QUICK/FULL），仅房主在所有成员准备后
 ## Stage 11：预测与档案任务
 
 此前 FULL/EXTENDED 的五类常规任务配置升级为六类（新增 ARCHIVE 四滑块）。QUICK保持不变。十人 FULL 共48项计分任务，EXTENDED 42项计分任务加一项间谍非计分任务。服务器控制有效任务状态和位置；Vue HUD 显示预测位置与权威位置。Rapier 对照是独立可选测试，不改变服务器碰撞，详见 docs/MOVEMENT_PHYSICS.md。
+
+### 0.18.0-dev 必填字段
+
+开始前读取 lobby.lab.generation 并传入 LAB_START。LAB_ACTION 中 VOTE 必须带 voteDeadline（当前投票截止时刻）；CANCEL_TASK 必须带 sessionId（当前任务会话）。原子初始化完成前不发布新局。语音故障只撤销语音能力，不停止房间。旧示例以本节为准。

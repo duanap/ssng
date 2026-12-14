@@ -22,7 +22,7 @@ async function fixture(t,n=2,suite='QUICK'){
   const a=await ok('/api/create',{body:{name:'Host'}}),all=[a];
   for(let i=1;i<n;i++)all.push(await ok('/api/join',{body:{code:a.state.code,name:'P'+i}}));
   for(const p of all)await ok('/api/command',{token:p.token,body:{type:'READY',value:true}});
-  const start=await ok('/api/lab/command',{token:a.token,body:{type:'LAB_START',suite}});
+  const start=await ok('/api/lab/command',{token:a.token,body:{type:'LAB_START',generation:0,suite}});
   const seqs=new Map(all.map(p=>[p.token,0]));
   async function action(p,message){
     const body={type:'LAB_ACTION',generation:start.generation,seq:seqs.get(p.token)+1,message};
@@ -64,7 +64,7 @@ test('native HTTP: ten independent private streams, takeover, reset and generati
   const g=f.start.generation;await f.ok('/api/lab/command',{token:f.a.token,body:{type:'LAB_RESET',generation:g}});
   await Promise.all(streams.filter((_,i)=>i!==1).concat(replacement).map(async s=>assert.equal((await s.next(x=>x.type==='error')).code,'LAB_GENERATION')));
   for(const p of f.all)await f.ok('/api/command',{token:p.token,body:{type:'READY',value:true}});
-  const next=await f.ok('/api/lab/command',{token:f.a.token,body:{type:'LAB_START'}});assert.ok(next.generation>g);
+  const next=await f.ok('/api/lab/command',{token:f.a.token,body:{type:'LAB_START',generation:g+1}});assert.ok(next.generation>g);
   const stale=await f.request('/api/lab/input',{token:f.all[1].token,body:{generation:g,seq:0,x:1,z:0,yaw:0}});assert.equal(stale.status,409);assert.equal(stale.data.error,'LAB_GENERATION');
   assert.equal((await f.state(f.all[1])).state.spatial.self.ackSeq,-1);
 });
@@ -90,7 +90,7 @@ test('native HTTP: six ordinary tasks settle a FULL match, with exact retries an
   const first=await f.action(p,{type:'BEGIN_TASK',taskId:tasks[0].id});
   f.advance(6000);const resume=await f.state(p);assert.equal(resume.state.round.activeTask.sessionId,first.result.ack.sessionId);
   assert.ok(!JSON.stringify(await f.state(f.a)).includes(first.result.ack.sessionId));
-  await f.action(p,{type:'CANCEL_TASK'});
+  await f.action(p,{type:'CANCEL_TASK',sessionId:first.result.ack.sessionId});
   for(const [i,task] of tasks.entries()){
     await solve(f,p,task);const view=await f.state(p);
     assert.deepEqual(view.state.round.progress,{completed:i+1,total:6});assert.equal(view.state.round.phase,i===5?'ENDED':'ACTION');

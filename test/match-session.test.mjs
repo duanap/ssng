@@ -26,7 +26,7 @@ test("integrated match: wall/interaction authority, private views and actual tas
 });
 test("integrated match: elimination, body proximity, report and vote",()=>{
  const s=fixture();s.command("g",{type:"ELIMINATE",target:"b"},0);eq(s.view("a").bodies.map(p=>p.id),["b"]);eq(s.view("b").spatial.others,[]);
- s.command("a",{type:"MEET",kind:"REPORT",bodyId:"b"},1);throws(()=>s.command("a",{type:"MOVE",seq:1,x:1,z:0,yaw:0},2),"MOVEMENT_FORBIDDEN");eq(s.view("a").spatial.others,[]);s.tick(201);s.command("a",{type:"VOTE",target:"g"},202);s.command("g",{type:"VOTE",target:null},203);eq(s.view("a").round.lastExile,null);eq(s.view("a").round.phase,"ACTION");eq(s.view("a").bodies,[]);
+ s.command("a",{type:"MEET",kind:"REPORT",bodyId:"b"},1);throws(()=>s.command("a",{type:"MOVE",seq:1,x:1,z:0,yaw:0},2),"MOVEMENT_FORBIDDEN");eq(s.view("a").spatial.others,[]);s.tick(201);s.command("a",{type:"VOTE",target:"g",voteDeadline:s.view("a").round.meeting.deadline},202);s.command("g",{type:"VOTE",target:null,voteDeadline:s.view("g").round.meeting.deadline},203);eq(s.view("a").round.lastExile,null);eq(s.view("a").round.phase,"ACTION");eq(s.view("a").bodies,[]);
 });
 test("integrated match: server position gates task and stale movement, smoke limits soldier view",()=>{
  const s=fixture({taskPosition:{x:5,z:1}});

@@ -15,8 +15,8 @@ test('loopback HTTP lab: opt-in, three independent clients, fixture state, norma
   const clients=[host,...other];
   for(const p of clients)assert.equal((await post('/api/command',{type:'READY',value:true},p.token)).status,200);
   assert.equal((await post('/api/command',{type:'START'},host.token)).status,409);
-  assert.equal((await post('/api/lab/command',{type:'LAB_START'},host.token,{'X-Forwarded-For':'192.0.2.1'})).status,404);
-  const started=await (await post('/api/lab/command',{type:'LAB_START'},host.token)).json();
+  assert.equal((await post('/api/lab/command',{type:'LAB_START',generation:0},host.token,{'X-Forwarded-For':'192.0.2.1'})).status,404);
+  const started=await (await post('/api/lab/command',{type:'LAB_START',generation:0},host.token)).json();
   assert.equal(started.state.round.self.role,'IMPOSTOR');
   const get=async p=>fetch(url+'/api/lab/state',{headers:{Authorization:'Bearer '+p.token}}).then(r=>r.json());
   for(const p of clients){const result=await get(p);assert.equal(result.state.round.self.id,p.state.self.id);assert.equal(result.generation,started.generation);}

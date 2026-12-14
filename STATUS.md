@@ -1,21 +1,22 @@
-# SSNG engineering status: 2026-12-14 / stage 17
+# SSNG engineering status: 2026-12-14 / stage 18
 
 Development branch only. No substitute original map, generated visual reference, paid GitHub feature, Actions, main merge or deployment. Formal START and production startup remain blocked.
 
-## Implemented
+## Implemented in the current batch
 
-- LabPageFence prevents obsolete lobby, state, command and movement failure callbacks from updating the page after a reset, pagehide/background transition or explicit transport takeover. Takeover is terminal for the old lab page until manual reload, including later room generations. Old page stops lobby polling, reconnect and controls; active game UI is hidden after replacement and inert when stale. The original bearer token is not revoked server-side; accepted in-flight operations may still finish on the server.
-- Every accepted lab frame must match the current active lobby generation and both self identity projections. Game actions, HUD entry and host reset require fresh matching state. Start/reset waits for the new lobby projection instead of accepting a response into the old generation. Clear keyed rendering cache on reset.
-- Old vote controls bind generation plus voting deadline; same roster in a newer meeting cannot reuse an earlier callback. Stale or invalid targets rejected locally. Server remains authoritative.
-- Text draft is retained after a failed command or obsolete acknowledgement; successful acknowledgement clears only the unchanged draft. Existing HTTP exact-receipt retry remains for a current page and generation.
-- Rechecked 2021-04 original release/explanation and walkthrough leads. No new precise medicine/restart-experiment interaction or measured geometry verified. Seven engineering task types; scene/release gates unchanged.
+- Mandatory server-side command fences: LAB_START matches the current lobby generation, VOTE matches the current meeting voteDeadline, CANCEL_TASK matches the active sessionId (ordinary or emergency). Obsolete requests fail before committing game actions; errors do not consume the outer action sequence. Exact receipt replay remains supported. Both browser lab and Vue HUD produce the required fields. This is an engineering protocol change; upgrade client and server together.
+- Atomic publication of initial match state: all seat projections must initialize and match their identities before a new generation becomes visible. A failed initial projection leaves the lobby unchanged. Voice/socket availability changes advance lobby version only when their boolean capabilities change.
+- Optional voice failure isolation: sync failure, closed hub or worker failure disables voice and closes resources, while HTTP and the room continue. In-flight obsolete signaling is refused; no automatic voice restart. Existing real worker path is modified but not exercised with a real media worker in this environment.
+- A single local delivery validation runner checks the root suite, scene/HUD builds, Socket.IO build/native test, voice build, Rapier native test, and optional browser lobby. Independent checks continue after FAIL or BLOCKED. It never installs dependencies or deploys and cannot unlock production.
+- Updated protocol callers and focused regressions. Original map geometry and the two missing task interactions are still unverified; no placeholder content promoted.
 
 ## Actual verification
 
-- Node.js 22.16.0: **18/18 pass** in reconstructed subset, comprising 6 new lifecycle helper tests, 8 scene bundle and 4 exile display regressions. Nine exact source/test blobs match the candidate Git tree (docs/LAB_PAGE_LIFECYCLE.md).
-- Connector JS: **5/5** new tests execute the actual dependency-free lab.js with real pure helper modules and injected DOM, fetch, timer and AbortController stubs. No actual browser/network, no claim of running these five cases in native Node.
-- **23 distinct executed cases** this round. Stage 16 declared 210 root + 3 optional. Stage 17 adds 11 root cases: **221 root / 224 total declared**, not all executed. Full npm run check not re-executed. npm ping returned EAI_AGAIN; no optional dependencies installed. No actual Vue/Three.js, Socket.IO, audio, Rapier or phone acceptance.
+- Native Node.js 22.16.0: 27/27 pass in a reconstructed subset (18 existing, 5 new runtime-resilience, 4 new delivery-runner). The runtime tests use actual Rooms, HTTP server, crypto and HTTP/NDJSON traffic, with intentionally injected match and voice doubles. Unused CLI fixture import was stubbed locally, not in the repository. No actual media worker was used.
+- Connector JS: 60 distinct cases passed across staged candidate revisions, including 4 new command fences with actual fixture modules, 32 room/game regressions, 7 page lifecycle cases (2 new), 8 HUD, 3 socket-room, and 6 voice cases. Deterministic crypto/clone substitutes and DOM/network stubs are used where needed. Command-fence cases were rerun after atomic publication; other regression groups were run at their respective candidate revisions. This is not a final-tree native full-suite pass.
+- 87 distinct executed cases, 15 new root cases; 236 root / 239 total declared (including 3 optional). 18 exact local Git blob hashes checked against the candidate. See docs/DELIVERY_VALIDATION.md.
+- GitHub clone and npm registry DNS unavailable in the execution environment. Full npm run check, actual delivery runner end-to-end, real browser, Vue/Three.js build, Socket.IO network, WebRTC audio and Rapier WASM acceptance remain unexecuted. Stage 14 native 190/190 is a historical baseline only.
 
 ## Remaining
 
-Original measured geometry and two task interactions, independent/licensed assets, dependency installation/build and real client/media acceptance. Stage 14's complete root baseline was 190/190, not a current full-suite pass. See docs/LAB_PAGE_LIFECYCLE.md.
+Obtain independently verified original map measurements and missing medicine/restart-experiment interactions; acquire independent/licensed assets; restore dependency access and complete local acceptance. Do not claim a 1:1 playable replica or release readiness.

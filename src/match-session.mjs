@@ -121,8 +121,17 @@ export class MatchSession {
       }
       case "MEET":
         this.#round.meet(actor,{kind:message.kind,bodyId:message.bodyId},now);break;
-      case "VOTE":this.#round.vote(actor,message.target,now);break;
-      case 'CANCEL_TASK':this.#round.cancelTask(actor,now);break;
+      case "VOTE":{
+        const m=this.#round.view(actor).meeting;
+        ensure(m?.phase==='VOTE','VOTE_FORBIDDEN');
+        ensure(Number.isFinite(message.voteDeadline)&&message.voteDeadline===m.deadline,'VOTE_WINDOW');
+        this.#round.vote(actor,message.target,now);break;
+      }
+      case 'CANCEL_TASK':{
+        const r=this.#round.view(actor),s=r.activeDefuse??r.activeTask;
+        ensure(r.phase==='ACTION'&&s&&typeof message.sessionId==='string'&&s.sessionId===message.sessionId,'TASK_SESSION');
+        this.#round.cancelTask(actor,now);break;
+      }
       case "BEGIN_TASK":ack=this.#round.beginTask(actor,message.taskId,now);this.#world.stop(actor);break;
       case "STEP_TASK":ack=this.#round.stepTask(actor,message.sessionId,message.seq,message.action,now);break;
       case "SABOTAGE":this.#round.sabotage(actor,message.kind,now);break;

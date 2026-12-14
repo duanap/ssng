@@ -21,10 +21,11 @@ export class Rooms {
     this.#now = now; this.maxRooms = maxRooms; this.offlineMs = offlineMs; this.hostTransferMs = hostTransferMs; this.graceMs = graceMs; this.idleMs = idleMs;
   }
   get labEnabled(){return this.#labFactory!==null;}
-  setSocketEnabled(enabled){requireThat(typeof enabled==='boolean'&&(!enabled||this.labEnabled),'INVALID_SOCKET_MODE');this.#socketEnabled=enabled;}
+  setSocketEnabled(enabled){requireThat(typeof enabled==='boolean'&&(!enabled||this.labEnabled),'INVALID_SOCKET_MODE');if(this.#socketEnabled!==enabled){this.#socketEnabled=enabled;for(const room of this.#rooms.values())room.version++;}}
   setMediaObserver(observer){
     requireThat(observer===null||typeof observer==='function','INVALID_MEDIA_OBSERVER');
-    this.#mediaObserver=observer;this.#notifyMedia();
+    const changed=!!this.#mediaObserver!==!!observer;
+    this.#mediaObserver=observer;if(changed)for(const room of this.#rooms.values())room.version++;this.#notifyMedia();
   }
   mediaPolicies(){
     const result=[];
@@ -123,8 +124,8 @@ export class Rooms {
     room.version++;
   }
   #syncLabConnections(room){room.match?.setConnected?.([...room.players.values()].filter(p=>p.connected).map(p=>p.id));}
-  #labView(room,player,ack=null){
-    return {generation:room.generation,suite:room.suite,exileMode:room.exileMode,revision:++room.revision,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state:room.match.view(player.id)};
+  #labView(room,player,ack=null,state=room.match.view(player.id)){
+    return {generation:room.generation,suite:room.suite,exileMode:room.exileMode,revision:++room.revision,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state};
   }
   labState(token){try{return this.#labState(token);}finally{this.#notifyMedia();}}
   #labState(token){
@@ -174,6 +175,7 @@ export class Rooms {
     if(command.type==='LAB_START'){
       requireThat(room.host===player.id,'HOST_ONLY',403);
       requireThat(!room.match,'LAB_IN_PROGRESS',409);
+      requireThat(Number.isSafeInteger(command.generation)&&command.generation===room.generation,'LAB_GENERATION',409);
       requireThat(room.players.size>=2&&[...room.players.values()].every(p=>p.ready&&p.connected),'LAB_NOT_READY',409);
       const roster=[...room.players.values()].map(p=>({id:p.id,preference:p.preference}));
       const suite=command.suite??'QUICK';
@@ -183,8 +185,16 @@ export class Rooms {
       requireThat(isExileMode(exileMode),'INVALID_EXILE_MODE');
       const match=this.#labFactory(roster,this.#now(),{suite,exileMode});
       requireThat(match&&['view','tick','command'].every(k=>typeof match[k]==='function'),'INVALID_LAB_MATCH',500);
+      // Validate all initial private projections before publishing the match.
+      // A bad factory/view must not leave a partially opened generation.
+      const projections=new Map();
+      for(const p of roster){
+        const state=match.view(p.id);
+        requireThat(state?.round?.self?.id===p.id&&state?.spatial?.self?.id===p.id,'INVALID_LAB_MATCH',500);
+        projections.set(p.id,state);
+      }
       room.match=match;room.suite=suite;room.exileMode=exileMode;room.generation++;room.receipts.clear();room.version++;
-      return this.#labView(room,player);
+      return this.#labView(room,player,null,projections.get(player.id));
     }
     if(command.type==='LAB_RESET'){
       requireThat(room.host===player.id,'HOST_ONLY',403);

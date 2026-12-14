@@ -25,7 +25,21 @@ async function readJson(req,maxBytes=4096) {
   return data;
 }
 export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, voiceHub=null, attachRealtime=null } = {}) {
-  if(voiceHub){if(!rooms.labEnabled)throw Error('VOICE_REQUIRES_LAB');rooms.setMediaObserver(policies=>voiceHub.sync(policies));}
+  // The optional media subsystem must fail closed without stopping gameplay.
+  function disableVoice(){
+    const hub=voiceHub;if(!hub)return false;
+    voiceHub=null;rooms.setMediaObserver(null);
+    try{hub.close();}catch{/* capabilities are already revoked */}
+    return true;
+  }
+  if(voiceHub){
+    if(!rooms.labEnabled)throw Error('VOICE_REQUIRES_LAB');
+    rooms.setMediaObserver(policies=>{
+      const hub=voiceHub;if(!hub)return;
+      try{hub.sync(policies);if(hub.closed===true)disableVoice();}
+      catch{disableVoice();}
+    });
+  }
   if(attachRealtime&&(!rooms.labEnabled||typeof attachRealtime!=='function'))throw Error('SOCKET_REQUIRES_LAB');
   const limits = new Map(), streams=new RoomStreams(rooms,{now}),labStreams=new LabStreams(rooms);
   const sockets=attachRealtime?new SocketSessions(rooms,{now,onOpen:token=>labStreams.closeToken(token)}):null;
@@ -50,9 +64,18 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, 
           if(!rooms.labEnabled||!isLocal(req))throw new RoomError('NOT_FOUND',404);
           if(path==='/api/lab/voice'){
             if(!voiceHub||req.method!=='POST')throw new RoomError('NOT_FOUND',404);
-            const body=await readJson(req,65536),context=rooms.labMediaContext(bearer(req));
-            try{return json(res,200,await voiceHub.request(context,body));}
-            catch(err){throw new RoomError(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message)?err.message:'VOICE_UNAVAILABLE',409);}
+            const hub=voiceHub,body=await readJson(req,65536);
+            if(voiceHub!==hub)throw new RoomError('VOICE_UNAVAILABLE',409);
+            const context=rooms.labMediaContext(bearer(req));
+            try{
+              if(voiceHub!==hub||hub.closed===true)throw Error('VOICE_UNAVAILABLE');
+              const result=await hub.request(context,body);
+              if(voiceHub!==hub||hub.closed===true){if(voiceHub===hub)disableVoice();throw Error('VOICE_UNAVAILABLE');}
+              return json(res,200,result);
+            }catch(err){
+              if(voiceHub===hub&&hub.closed===true)disableVoice();
+              throw new RoomError(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message)?err.message:'VOICE_UNAVAILABLE',409);
+            }
           }
           if(req.method==='GET'&&path==='/api/lab/stream')return labStreams.open(bearer(req),res,{onOpen:token=>sockets?.closeToken(token)});
           if(req.method==='POST'&&path==='/api/lab/input')return json(res,200,rooms.labInput(bearer(req),await readJson(req)));
@@ -85,7 +108,8 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, 
   server.requestTimeout=10000; server.headersTimeout=5000; server.maxHeadersCount=40;
   const sweep=setInterval(()=>{rooms.sweep();streams.refresh();const window=Math.floor(now()/10000); for(const [key,value] of limits) if(value.window<window-1) limits.delete(key);},1000);
   const labTick=rooms.labEnabled?setInterval(()=>{rooms.tickLabs();labStreams.refresh({tick:false});sockets?.refresh();},50):null;labTick?.unref();
-  sweep.unref();const close=server.close.bind(server);server.close=(callback)=>{streams.closeAll();labStreams.closeAll();sockets?.close();realtime?.close();rooms.setSocketEnabled(false);if(voiceHub){rooms.setMediaObserver(null);voiceHub.close();}return close(callback);};
+  sweep.unref();const close=server.close.bind(server);server.close=(callback)=>{streams.closeAll();labStreams.closeAll();sockets?.close();realtime?.close();rooms.setSocketEnabled(false);disableVoice();return close(callback);};
+  server.disableVoice=disableVoice;
   server.once('close',()=>{clearInterval(sweep);if(labTick)clearInterval(labTick);});
   return server;
 }
@@ -104,6 +128,6 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   const attachRealtime=socket?(await import('../network/runtime.mjs')).attachSocketIO:null;
   const runtime=voice?await (await import('../media/runtime.mjs')).createMediaRuntime():null;
   const app=createApp({rooms,voiceHub:runtime?.hub??null,allowedOrigin:process.env.ALLOWED_ORIGIN,attachRealtime});
-  if(runtime){app.once('close',()=>runtime.close());runtime.onFailure(()=>app.close());}
+  if(runtime){app.once('close',()=>runtime.close());runtime.onFailure(()=>app.disableVoice());}
   app.listen(port,host,()=>console.log('SSNG '+(lab?'engineering lab (synthetic fixture, not original game)':'foundation')+' listening at http://'+host+':'+port));
 }
