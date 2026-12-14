@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.43.0-dev",
+  "version": "0.44.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -39,6 +39,7 @@
     "replica:evidence": "node tools/verify-replica-evidence.mjs",
     "evidence:verify": "node tools/verify-evidence-package.mjs",
     "map:topology": "node tools/audit-map-topology.mjs",
-    "test:release-gate": "node --test test/replica-evidence.test.mjs test/foundation.test.mjs"
+    "test:release-gate": "node --test test/replica-evidence.test.mjs test/foundation.test.mjs",
+    "test:task-invariants": "node --test test/lab-task-suite.test.mjs test/round.test.mjs"
   }
 }

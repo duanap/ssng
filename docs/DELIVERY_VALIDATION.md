@@ -139,3 +139,10 @@ The eight new regression tests are committed and included in existing `test:serv
 - 十人矩阵新增跨座位任务 ID、任务会话和会议选票隐私测试；每名玩家只能看到自己的任务和 ownVote，不得读取其他座位投票。
 - Playwright HUD smoke 改用 FULL 工程任务集，增加密码任务真实交互、服务端序列递增、关闭任务和 44 CSS px 触控目标检查。仍需本机 Playwright/Chromium 与 HUD bundle 执行。
 - 发布门禁由单独的 G1–G5 改为完整 24 项：5 个阻塞门禁 + R01–R19 共 19 条关键规则。R20/R21 为非阻塞工程/范围条目。关键规则只有 VERIFIED 且具备完整审核记录才可解除阻塞；G0 只能是 SCOPED，G1–G5 只能在带审核记录时 PASSED。test:release-gate 集中回归门禁与基础服务合同。
+
+
+## Stages 61–62：任务挑战生成矩阵与会话 TTL
+
+- FULL profile 新增 1000 组固定种子生成测试，逐组检查 WIRE 端点集合、PASSWORD 唯一解、BUG_SEARCH 目标私有性、MOTOR 参数范围、ARCHIVE 值域、PIPE 初始不可解及 BOMB_DEFUSE 参数范围。
+- TaskBook 新增 TTL 精确边界合同：expires 前一刻仍有效，expires 时 active 返回 null、step 返回 TASK_EXPIRED；同一时刻允许建立新 session，旧 session ID 不能复活或操作新会话。
+- 新增 test:task-invariants，集中运行挑战生成与任务会话边界测试。

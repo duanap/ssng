@@ -417,3 +417,21 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Focused connector-runtime execution: VoiceClient 6/6; PASSWORD challenge uniqueness 1,000/1,000; TaskBook view isolation PASS; evidence-ledger consistency and 24-blocker calculation PASS.
 - Complete native npm run check, HTTP integration, real mediasoup, Playwright HUD and physical-device tests remain unexecuted. No original map or task evidence has been fabricated.
 - Root package and lock are both 0.43.0-dev. No third-party dependencies added.
+
+
+# SSNG engineering status: 2026-12-14 / stages 61–62
+
+## Stage 61: seven-task challenge generation matrix
+
+- Added a 1,000-seed FULL-profile property test covering all seven engineering task adapters. Each seed checks WIRE terminal uniqueness/set equality, PASSWORD clue uniqueness and answer non-disclosure, BUG_SEARCH target privacy, MOTOR numeric bounds, ARCHIVE value bounds, PIPE initial non-completion, and BOMB_DEFUSE meter parameters.
+- The actual generator implementations were exercised in the connector runtime across 1,000 seeded FULL profiles (7,000 generated task challenge instances): PASS 1,000/1,000.
+
+## Stage 62: exact TaskBook TTL and expired-session fencing
+
+- Added a deterministic session boundary test: active at TTL-1, inactive at exact TTL, step rejected with TASK_EXPIRED at the deadline, a new session may start at that same timestamp, and the old session ID cannot be reused against the new session.
+- The test uses the existing TaskBook server authority and does not change timeout policy.
+
+## Updated totals
+
+- Two additional Node test cases since 0.43.0-dev: FULL challenge generation matrix and exact task TTL/session fencing. Declared root tests: 382; including optional packages: 385.
+- Root package and lock advanced together to 0.44.0-dev. No dependency changes.
