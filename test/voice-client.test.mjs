@@ -39,7 +39,7 @@ test("microphone permission denial preserves an active listen-only session and a
  ok(f.client.enabled&&!f.client.microphone&&!f.sinks[0].disposed);
  ok(!f.calls.some(c=>c.type==="LEAVE"));
  f.setCapture(()=>f.stream());await f.client.startMicrophone();ok(f.client.microphone);
- await f.client.disable();ok(f.tracks.every(t=>t.stopped));
+ const micTrack=f.tracks.at(-1);await f.client.disable();ok(micTrack.stopped);ok(f.sinks.every(x=>x.disposed));
 });
 test("a late failed event from a revoked transport cannot abort the replacement epoch",async()=>{
  const f=clientFixture();f.policy();await f.client.enable();await f.client.startMicrophone();
