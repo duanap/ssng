@@ -321,3 +321,36 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - The final changed JavaScript syntax set was rechecked: 11/11 modules, CLIs and test files parse successfully in the connector runtime. Focused evidence manifest, task coverage and topology checks from the preceding validation remain 8/8.
 - Stage 49 adds one native test covering symlinked manifest and oversized manifest rejection. Declared new tests since the 0.38.0-dev baseline are now 17; estimated total 365 root / 368 including optional packages. Counts are not full-suite pass totals.
 - No native Node test, filesystem hash run, HTTP integration, Playwright browser run or real device run is claimed in this session.
+
+
+# SSNG engineering status: 2026-12-14 / stages 50–54
+
+## Stage 50: strict UTF-8 JSON request parsing
+
+- `readJson` now decodes with `TextDecoder('utf-8', {fatal:true, ignoreBOM:true})` before JSON.parse. Malformed continuation bytes, truncated multibyte sequences and a leading UTF-8 BOM are rejected as INVALID_JSON instead of being silently replaced/accepted.
+- Added unit cases and a native HTTP keep-alive regression: malformed UTF-8 returns 400 and the next health request reuses the same socket. Existing byte limits and drain-on-rejection behavior are unchanged.
+
+## Stage 51: exclusive room SFU router ownership
+
+- VoiceHub now tracks router object ownership with a WeakMap. One mediasoup-compatible router instance can belong to only one room entry; a duplicate factory result is rejected as ROUTER_ALREADY_OWNED.
+- Rejection of a duplicate router does not close the router already owned by a healthy room. Room drop and failed initialization release the ownership record and close only the router acquired by that entry.
+- Added a cross-room duplicate-router regression and retry path for the room whose factory initially returned the shared object.
+
+## Stage 52: seat-level SFU initialization races
+
+- Added VoiceHub tests for a seat leaving while a shared router is being created. Its old lease is rejected after initialization, but the router stays available to peers; the same seat may explicitly JOIN again with a new lease.
+- Added a concurrent peer test proving one seat's LEAVE does not revoke another seat's in-flight JOIN.
+
+## Stage 53: meeting boundary matrix
+
+- Added a deterministic 2–10 voter matrix for copied policy/roster inputs, private ballots, vote changes, early-close disabled behavior, and exact deadline completion. It is a module contract test, not an assertion that the historical game's disputed voting rule has been confirmed.
+
+## Stage 54: room host and lease boundaries
+
+- Added exact-boundary tests for host transfer after the configured hold period, player grace expiry, and idle room cleanup. Tests use injected monotonic time and verify room/session counts after cleanup.
+
+## Verification status
+
+- New tests added in stages 50–54: 8 (2 request-body, 3 VoiceHub, 1 meeting, 2 room-runtime). Existing package scripts already include the affected suites.
+- Root package and lock advanced together to 0.42.0-dev. The dependency-free root lock remains v3; optional third-party packages remain unchanged and blocked pending authentic lockfiles.
+- These tests and source changes are committed. No complete native Node suite, live mediasoup router, HTTP integration run, Playwright browser run or real mobile device run was executed in this connector-only session.

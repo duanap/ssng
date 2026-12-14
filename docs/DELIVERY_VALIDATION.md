@@ -115,3 +115,12 @@ Workspace/link package entries are rejected rather than silently skipped; option
 - 十人原生 HTTP 流测试进一步验证每个座位只收到自己的任务列表：特种兵六项工程任务、内鬼零项；任务投影只包含 id/type/completed，任意两名玩家的任务 ID 不交叉。仍是工程夹具验收，不代表原版任务分配规则已核验。
 
 Evidence intake also bounds manifest reads before allocation (2 MB) and rejects manifest symlinks; artifact hashing remains streamed with stable-file checks.
+
+
+## Stages 50–54：请求解析、SFU 生命周期、会议及房间租约
+
+- JSON 请求解析使用 UTF-8 fatal decoder；非法/截断 UTF-8 和 BOM 拒绝为 INVALID_JSON，保留字节大小限制及错误请求体排空策略。原生 HTTP 回归检查 400 后同一 Keep-Alive socket 仍可复用。
+- VoiceHub 对 mediasoup router 对象建立独占归属；同一个 router 实例不能被多个房间共享。重复实例会被拒绝，但不得关闭其原房间的 router。房间释放/重置时释放归属。
+- VoiceHub 增加席位级 LEAVE 竞态测试：共享 router 初始化期间离开只撤销该席位旧 lease，不影响其他席位；离开后显式重新 JOIN 可获得新 lease。
+- Meeting 增加 2–10 人期限矩阵，验证构造参数快照、私有选票、可更改选票、禁用提前结束及精确投票截止。
+- Rooms 增加房主转移、离线 grace 与 idle deadline 边界测试；所有断言均使用注入的单调时钟。
