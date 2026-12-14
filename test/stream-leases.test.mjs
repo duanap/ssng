@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
 import {Rooms} from '../src/rooms.mjs';
 import {LabStreams} from '../src/lab-stream.mjs';
 import {SocketSessions} from '../src/socket-sessions.mjs';
@@ -87,4 +88,33 @@ test('projection fault during stream refresh revokes media policy immediately',(
  assert.throws(()=>frame(f,a),e=>e.code==='LAB_RUNTIME_FAILURE'&&e.status===503);
  assert.deepEqual(policies.map(p=>p.room),[b.a.state.code]);
  assert.equal(f.rooms.state(a.a.token).lab.lastEnd.reason,'RUNTIME_FAILURE');
+});
+
+test('native TCP: expired NDJSON lease ends with an error and never sends another projection',{timeout:8000},async t=>{
+ const f=fixture(),bad=f.make(),good=f.make(),hub=new LabStreams(f.rooms);
+ // Exercise the actual stream adapter over Node HTTP; the match and clock
+ // remain deterministic fixtures. This is not the full createApp integration.
+ const server=createServer((req,res)=>{
+  try{hub.open(req.headers.authorization?.slice(7),res);}
+  catch(e){res.writeHead(e.status??500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:e.code??'INTERNAL_ERROR'}));}
+ });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ t.after(()=>{hub.closeAll();server.closeAllConnections();return new Promise(r=>server.close(r));});
+ const base='http://127.0.0.1:'+server.address().port;
+ const open=p=>fetch(base,{headers:{Authorization:'Bearer '+p.token},signal:AbortSignal.timeout(5000)});
+ const a=await open(bad.a),b=await open(bad.b),c=await open(good.a);
+ for(const response of [a,b,c]){assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/x-ndjson/);}
+ f.advance(999);frame(f,bad,bad.b);frame(f,good);frame(f,good,good.b);
+ f.advance(1);hub.refresh();
+ assert.equal(hub.size,1);
+ hub.closeAll();
+ const parse=async response=>(await response.text()).trim().split('\n').map(line=>JSON.parse(line));
+ const [af,bf,cf]=await Promise.all([a,b,c].map(parse));
+ assert.deepEqual(af.map(x=>x.type),['state','error']);
+ assert.equal(af.at(-1).code,'SESSION_EXPIRED');
+ assert.deepEqual(bf.map(x=>x.type),['state','error']);
+ assert.equal(bf.at(-1).code,'LAB_GENERATION');
+ assert.deepEqual(cf.map(x=>x.type),['state','state']);
+ assert.equal(cf.at(-1).state.state.round.self.id,good.a.state.self.id);
+ assert.equal(f.rooms.metrics().sessions,3);
 });
