@@ -10,22 +10,14 @@ import {LabStreams} from './lab-stream.mjs';
 import {SocketSessions} from './socket-sessions.mjs';
 import {monotonicNow} from './clock.mjs';
 import {RateLimitBuckets} from './rate-limit-buckets.mjs';
+import {readJson,RequestBodyError} from './request-body.mjs';
 const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/stream.js',['stream.js','text/javascript; charset=utf-8']],['/lab-summary.js',['lab-summary.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
 const labAssets=new Map([['/lab',['lab.html','text/html; charset=utf-8']],['/lab.js',['lab.js','text/javascript; charset=utf-8']],['/lab-client.js',['lab-client.js','text/javascript; charset=utf-8']],['/collision-core.js',['collision-core.js','text/javascript; charset=utf-8']],['/prediction.js',['prediction.js','text/javascript; charset=utf-8']],['/voice-policy.js',['voice-policy.js','text/javascript; charset=utf-8']],['/exile-mode.js',['exile-mode.js','text/javascript; charset=utf-8']],['/lab-lifecycle.js',['lab-lifecycle.js','text/javascript; charset=utf-8']],['/task-controls.js',['task-controls.js','text/javascript; charset=utf-8']],['/aux-controls.js',['aux-controls.js','text/javascript; charset=utf-8']],['/lab.css',['lab.css','text/css; charset=utf-8']],['/client-hud.css',['client-hud.css','text/css; charset=utf-8']],['/client-bundle.js',['client-bundle.js','text/javascript; charset=utf-8']]]);
 const isLocal=req=>['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/.test(req.headers.host??'')&&!req.headers.forwarded&&!req.headers['x-forwarded-for']&&!req.headers['x-forwarded-host'];
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 function json(res, status, body) {res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'}); res.end(JSON.stringify(body));}
 function bearer(req) {return req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];}
-async function readJson(req,maxBytes=4096) {
-  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) {req.resume();throw new RoomError('JSON_REQUIRED',415);}
-  if (Number(req.headers['content-length']) > maxBytes) { req.resume(); throw new RoomError('BODY_TOO_LARGE',413); }
-  let size=0; const chunks=[];
-  for await (const part of req) { size+=part.length; if(size<=maxBytes) chunks.push(part); }
-  if(size>maxBytes) throw new RoomError('BODY_TOO_LARGE',413);
-  let data; try {data=JSON.parse(Buffer.concat(chunks).toString('utf8'));} catch {throw new RoomError('INVALID_JSON');}
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new RoomError('INVALID_JSON');
-  return data;
-}
+
 export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicNow, voiceHub=null, attachRealtime=null, maxRateLimitBuckets=4096 } = {}) {
   // The optional media subsystem must fail closed without stopping gameplay.
   function disableVoice(){
@@ -102,7 +94,8 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicN
       let bytes;try{bytes=await readFile(resolve(publicDir,asset[0]));}catch(err){if(err.code==='ENOENT')throw new RoomError('NOT_FOUND',404);throw err;}
       res.writeHead(200,{'Content-Type':asset[1]});res.end(bytes);
     } catch (err) {
-      if(!res.headersSent && !res.destroyed) json(res,err instanceof RoomError?err.status:500,{error:err instanceof RoomError?err.code:'INTERNAL_ERROR'});
+      const known=err instanceof RoomError||err instanceof RequestBodyError;
+      if(!res.headersSent && !res.destroyed) json(res,known?err.status:500,{error:known?err.code:'INTERNAL_ERROR'});
       else if(!res.writableEnded) res.destroy();
     }
   });

@@ -65,3 +65,7 @@ HTTPS 证书有效，WebSocket 跨域禁止，必要 CSP、Permissions-Policy `m
 - VoiceHub 在接收房间媒体策略时验证并深拷贝房间、代次、epoch、座位及订阅路由，冻结嵌套数组和成员对象；调用方之后修改原始数组/对象不能扩张发布权限或注入座位。无效/重复座位、断线发布、非法订阅目标均使 hub fail closed。
 - 增加 SFU consume 正在等待资源创建时 epoch 变化的故障注入，迟到的 consumer 必须关闭且不能被注册。
 - JSON_REQUIRED 错误在响应前 drain 请求体，避免不支持媒体类型的 POST 留下未消费 body；现有 chunked 大体积路径继续在读完后拒绝。
+
+## Stage 35：独立 JSON 请求体解析器
+
+将请求体解析从 server.mjs 抽离到无 HTTP/房间依赖的 `src/request-body.mjs`，用 `RequestBodyError` 明确传递 400/413/415。拒绝错误媒体类型、非法 Content-Length、过大 Content-Length；chunked 数据在第一个超限分块即停止缓存并切换 drain；仅接受 JSON object，拒绝数组/标量。上限强制为 1 byte–1 MiB，现有普通接口 4 KiB、语音接口 64 KiB。新增六项原生单元测试，便于不启动房间/媒体服务独立回归。
