@@ -1,3 +1,16 @@
+# SSNG engineering status: 2026-12-14 / stage 21
+
+Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
+
+## Stage 21
+
+- Ten-seat fixture matrix adds 18 tests: seeded full task victories (48 counted tasks; 42 counted plus one private non-counted spy task); 12 combinations of QUICK/FULL/EXTENDED, spy on/off, OPEN/HIDDEN, through successive votes and re-opening; action/bomb timeout; nested receipt conflict; two-point defuse; disconnect, challenge recovery, host transfer, expiry and new generation. These are scripted engineering matches, not original-map or human gameplay acceptance.
+- TaskBook and Sabotage require identical JSON action for same inner sequence; conflicting action returns TASK_SEQUENCE_CONFLICT and leaves outer transaction sequence unchanged. Failed emergency task creation does not discard the retained completion receipt. Updated existing tests which previously explicitly accepted conflicting retry payloads.
+- Connector JS executed 18/18 new matrix cases and 24/24 existing cases (full-lab 3, command-fences 4, round 12, sabotage 5). Actual repository modules, deterministic crypto/clock and JSON clone/assertion/filesystem stand-ins. Map reference loaded from the actual repository JSON. No real Node HTTP, browser, or media in these results. The 1000 seeded pipe challenges are one existing test, not 1000 complete matches.
+- Stage 20 declared 255 root / 258 total; added 18, now 273 root / 276 total declared. Native Node v22.16.0 available but full checkout still blocked by GitHub DNS; archive retrieval also unavailable. Full npm run check not executed. Do not interpret declared tests as passing count. Production gate and original rule/map evidence unchanged.
+
+## Previous stage
+
 # SSNG engineering status: 2026-12-14 / stage 20
 
 Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
