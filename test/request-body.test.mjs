@@ -11,6 +11,12 @@ test('valid JSON objects and charset content type are accepted',async()=>{
  const f=request({type:'application/json; charset=utf-8',parts:['{"name":"host"}']});
  assert.deepEqual(await readJson(f.req),{name:'host'});assert.equal(f.resumed(),false);
 });
+test('UTF-8 JSON uses byte limits and accepts an exact-size payload',async()=>{
+ const body=JSON.stringify({name:'玩家'}),size=Buffer.byteLength(body);
+ const f=request({length:size,parts:[body]});
+ assert.deepEqual(await readJson(f.req,size),{name:'玩家'});
+ await assert.rejects(readJson(request({parts:[body]}).req,size-1),e=>e.code==='BODY_TOO_LARGE'&&e.status===413);
+});
 test('unsupported content type drains the unread request before returning 415',async()=>{
  const f=request({type:'text/plain',parts:['ignored']});
  await assert.rejects(readJson(f.req),e=>e instanceof RequestBodyError&&e.code==='JSON_REQUIRED'&&e.status===415);
