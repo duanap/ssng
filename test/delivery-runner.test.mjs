@@ -26,12 +26,12 @@ test('dependency preflight checks actual pinned metadata, not just a node_module
  const manifest={name:'network-fixture',version:'1.0.0',dependencies:{'socket.io':'4.8.4','socket.io-client':'4.8.4'}};
  writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
  writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.3'}));
- assert.deepEqual(dependencyProblems(root,'network'),['package-lock.json missing or unreadable','socket.io: missing','socket.io-client: missing']);
+ assert.deepEqual(dependencyProblems(root,'network'),['package-lock.json missing or unreadable','socket.io: installed 4.8.3, expected 4.8.4','socket.io-client: missing']);
  const integrity='sha512-'+Buffer.from('verified-test-integrity').toString('base64');
  const resolved=name=>'https://registry.npmjs.org/'+name+'/-/'+name.split('/').at(-1)+'-4.8.4.tgz';
  const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies},'node_modules/socket.io':{version:'4.8.4',resolved:resolved('socket.io'),integrity},'node_modules/socket.io-client':{version:'4.8.4',resolved:resolved('socket.io-client'),integrity}}};
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
- assert.deepEqual(dependencyProblems(root,'network'),['socket.io: installed 4.8.3, expected 4.8.4','socket.io-client: missing']);
+ assert.deepEqual(dependencyProblems(root,'network'),['node_modules/socket.io: installed 4.8.3, expected 4.8.4','node_modules/socket.io-client: installed package missing']);
  mkdirSync(join(dir,'node_modules','socket.io-client'),{recursive:true});writeFileSync(join(dir,'node_modules','socket.io-client','package.json'),JSON.stringify({version:'4.8.4'}));
  writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.4'}));assert.deepEqual(dependencyProblems(root,'network'),[]);
 });
@@ -108,7 +108,8 @@ test('lockfile declarations and direct package records must match pinned manifes
  lock.name='other-package';writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  assert.deepEqual(dependencyProblems(root,'client3d'),['package-lock root identity mismatch']);
  lock.name=manifest.name;lock.packages['node_modules/three'].version='0.186.0';writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
- assert.deepEqual(dependencyProblems(root,'client3d'),['three: package-lock package version missing or mismatched']);
+ assert.deepEqual(dependencyProblems(root,'client3d'),['three: package-lock package version missing or mismatched','node_modules/three: installed 0.187.0, expected 0.186.0']);
+ lock.packages['node_modules/three'].version='0.187.0';
  lock.packages['node_modules/esbuild'].integrity='';writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  assert.deepEqual(dependencyProblems(root,'client3d'),['node_modules/esbuild: package integrity missing or invalid']);
 });

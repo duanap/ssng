@@ -51,8 +51,10 @@ export function dependencyProblems(root,pkg){
  }
  for(const [name,wanted] of Object.entries(declared)){
   if(!/^(?:@[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/i.test(name)||name.split('/').some(p=>p==='.'||p==='..')||typeof wanted!=='string'||!/^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/i.test(wanted)){problems.push(name+': expected a pinned package version');continue;}
-  let found;try{found=read(join(dir,'node_modules',name,'package.json')).version;}catch{problems.push(name+': missing');continue;}
-  if(found!==wanted)problems.push(name+': installed '+found+', expected '+wanted);
+  if(!lock){
+   let found;try{found=read(join(dir,'node_modules',name,'package.json')).version;}catch{problems.push(name+': missing');continue;}
+   if(found!==wanted)problems.push(name+': installed '+found+', expected '+wanted);
+  }
  }
  return problems;
 }
