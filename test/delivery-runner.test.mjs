@@ -23,8 +23,12 @@ test('exception in a step does not stop later checks or approve production',()=>
 test('dependency preflight checks actual pinned metadata, not just a node_modules directory',t=>{
  const root=mkdtempSync(join(tmpdir(),'ssng-delivery-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
  const dir=join(root,'network');mkdirSync(join(dir,'node_modules','socket.io'),{recursive:true});
- writeFileSync(join(dir,'package.json'),JSON.stringify({dependencies:{'socket.io':'4.8.4','socket.io-client':'4.8.4'}}));
+ const manifest={name:'network-fixture',version:'1.0.0',dependencies:{'socket.io':'4.8.4','socket.io-client':'4.8.4'}};
+ writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
  writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.3'}));
+ assert.deepEqual(dependencyProblems(root,'network'),['package-lock.json missing or unreadable; dependency tree is not locked','socket.io: installed 4.8.3, expected 4.8.4','socket.io-client: missing']);
+ const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies},'node_modules/socket.io':{version:'4.8.4'},'node_modules/socket.io-client':{version:'4.8.4'}}};
+ writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  assert.deepEqual(dependencyProblems(root,'network'),['socket.io: installed 4.8.3, expected 4.8.4','socket.io-client: missing']);
  mkdirSync(join(dir,'node_modules','socket.io-client'),{recursive:true});writeFileSync(join(dir,'node_modules','socket.io-client','package.json'),JSON.stringify({version:'4.8.4'}));
  writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.4'}));assert.deepEqual(dependencyProblems(root,'network'),[]);
@@ -81,4 +85,21 @@ test('native subprocess runner records actual success, nonzero exit and missing 
  assert.equal(r.source.attributable,true);assert.equal(r.steps[0].state,'PASS');
  assert.deepEqual(r.steps[1],{id:'replica-readiness',state:'FAIL',reason:'exit 7'});
  assert.equal(r.failed,1);assert.equal(r.blocked,6);assert.equal(r.exitCode,1);assert.equal(r.selectedChecksComplete,false);
+});
+
+test('lockfile declarations and direct package records must match pinned manifests',t=>{
+ const root=mkdtempSync(join(tmpdir(),'ssng-lock-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const dir=join(root,'client3d');mkdirSync(dir);
+ const manifest={name:'client-fixture',version:'1.0.0',dependencies:{three:'0.187.0'},devDependencies:{esbuild:'0.28.2'}};
+ writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
+ assert.deepEqual(dependencyProblems(root,'client3d'),['package-lock.json missing or unreadable; dependency tree is not locked','three: missing','esbuild: missing']);
+ const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies,devDependencies:manifest.devDependencies},'node_modules/three':{version:'0.187.0'},'node_modules/esbuild':{version:'0.28.2'}}};
+ writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ mkdirSync(join(dir,'node_modules','three'),{recursive:true});mkdirSync(join(dir,'node_modules','esbuild'),{recursive:true});
+ writeFileSync(join(dir,'node_modules','three','package.json'),JSON.stringify({version:'0.187.0'}));writeFileSync(join(dir,'node_modules','esbuild','package.json'),JSON.stringify({version:'0.28.2'}));
+ assert.deepEqual(dependencyProblems(root,'client3d'),[]);
+ lock.name='other-package';writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ assert.deepEqual(dependencyProblems(root,'client3d'),['package-lock root identity mismatch']);
+ lock.name=manifest.name;lock.packages['node_modules/three'].version='0.186.0';writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ assert.deepEqual(dependencyProblems(root,'client3d'),['three: package-lock package version missing or mismatched']);
 });

@@ -22,7 +22,23 @@ export function dependencyProblems(root,pkg){
  const dir=resolve(root,pkg),read=path=>JSON.parse(readFileSync(path,'utf8'));
  let manifest;
  try{manifest=read(join(dir,'package.json'));}catch{return ['package.json missing or unreadable'];}
- const declared={...manifest.dependencies,...manifest.devDependencies},problems=[];
+ const declared={...manifest.dependencies,...manifest.devDependencies,...manifest.optionalDependencies},problems=[];
+ const names=Object.keys(declared);
+ if(names.length){
+  let lock;
+  try{lock=read(join(dir,'package-lock.json'));}catch{problems.push('package-lock.json missing or unreadable; dependency tree is not locked');}
+  if(lock){
+   if(![2,3].includes(lock.lockfileVersion)||!lock.packages||typeof lock.packages!=='object')problems.push('package-lock.json must use lockfileVersion 2 or 3 with package entries');
+   else{
+    const root=lock.packages['']??{},locked={...root.dependencies,...root.devDependencies,...root.optionalDependencies};
+    if(lock.name!==manifest.name||lock.version!==manifest.version)problems.push('package-lock root identity mismatch');
+    for(const [name,wanted] of Object.entries(declared)){
+     if(locked[name]!==wanted)problems.push(name+': package-lock declaration mismatch');
+     if(lock.packages['node_modules/'+name]?.version!==wanted)problems.push(name+': package-lock package version missing or mismatched');
+    }
+   }
+  }
+ }
  for(const [name,wanted] of Object.entries(declared)){
   if(!/^(?:@[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/i.test(name)||name.split('/').some(p=>p==='.'||p==='..')||typeof wanted!=='string'||!/^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/i.test(wanted)){problems.push(name+': expected a pinned package version');continue;}
   let found;try{found=read(join(dir,'node_modules',name,'package.json')).version;}catch{problems.push(name+': missing');continue;}

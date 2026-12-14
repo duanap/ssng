@@ -57,3 +57,9 @@ dcc26737da4a95b7579c859e5ecb5769e400ebde tools/verify-scene-package.mjs
 ## Stage 32：验收归属与未覆盖项
 
 验收计划增加独立 `replica-readiness` 结构检查。结果记录运行时 Node/平台/架构、检查前后的 Git HEAD、工作树洁净状态和 package 版本。只有同一干净提交、相同版本且所有选定检查 PASS 才标记 selectedChecksComplete；源码未提交、无 Git 工作树、检查期间版本/HEAD 改变等均使归属不成立，退出码 2（存在失败时仍为 1）。所有 FAIL/BLOCKED 项与未选的浏览器项继续出现在 notCovered。这里的 Git 归属不能证明第三方依赖树可重现，也不能替代实际原版、设备及媒体验收。报告仍始终 productionAllowed:false；不启动生产服务、不自动安装依赖、不部署。
+
+## Stage 36：依赖锁文件验收
+
+对声明了 dependencies/devDependencies/optionalDependencies 的可选子包，交付预检要求 npm lockfileVersion 2/3、锁文件根包 name/version 与 package.json 一致、依赖声明精确一致、直接包记录版本与固定版本一致，并继续核对实际 node_modules 直接版本。缺失或损坏 lockfile、声明漂移、直接包版本漂移均 BLOCKED。此检查不代替 `npm ci`、完整 transitive integrity 检查或原生构建；当前可见子包尚无 package-lock.json，因此真实场景/语音/Socket.IO/Rapier 构建将保持 BLOCKED，不能用仅有直接版本号的 package.json 宣称可复现。不会自动生成伪锁文件或联网安装依赖。
+
+锁文件检查同时核对 lock 根包 name/version、dependencies/devDependencies/optionalDependencies 的精确声明，以及直接 node_modules 包版本。不会将 package-lock 文件存在本身视为完整可复现证明。
