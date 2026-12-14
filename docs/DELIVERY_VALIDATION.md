@@ -107,3 +107,9 @@ Workspace/link package entries are rejected rather than silently skipped; option
 
 - `map:topology` 输出八房间路由邻接、任务分布、出生/会议席位分布和通道图分量；候选房间连通性改为 BFS 校验。所有结果标记 STRUCTURAL_ONLY。
 - `test:native-http` 增加 createApp 房间合同：创建/加入、独立 bearer、未授权拒绝、跨 Origin 拒绝、非房主启动拒绝，以及房主 START 被 REPLICA_NOT_VERIFIED 门禁阻止。
+
+
+## Stage 47–48：手机横屏布局与十人隐私合同
+
+- 可选 Playwright HUD 验收增加横屏断言、根节点无水平溢出、视口高度、safe-area 顶部内边距、摇杆/摇杆钮尺寸、touch-action 和所有可见 HUD 按钮至少 44 CSS px。仍需本机 Playwright/Chromium 和 HUD 构建，未执行不计通过。
+- 十人原生 HTTP 流测试进一步验证每个座位只收到自己的任务列表：特种兵六项工程任务、内鬼零项；任务投影只包含 id/type/completed，任意两名玩家的任务 ID 不交叉。仍是工程夹具验收，不代表原版任务分配规则已核验。

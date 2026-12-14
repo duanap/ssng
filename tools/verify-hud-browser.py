@@ -45,8 +45,21 @@ def verify(base, chromium):
             expect(page.locator('.sg-client')).to_be_visible(timeout=10000)
             expect(page.locator('.sg-scene-placeholder')).to_be_visible()
             assert page.locator('.sg-stage canvas').count() == 0
+            assert page.evaluate('innerWidth >= innerHeight && matchMedia("(orientation: landscape)").matches')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
             assert page.evaluate('document.querySelector(".sg-root").scrollWidth <= innerWidth + 1')
-            assert page.locator('.sg-joystick').bounding_box()['width'] >= 44
+            assert page.evaluate('Math.abs(document.querySelector(".sg-root").getBoundingClientRect().height - innerHeight) <= 2')
+            assert page.evaluate('getComputedStyle(document.querySelector(".sg-joystick")).touchAction === "none"')
+            joystick = page.locator('.sg-joystick').bounding_box()
+            knob = page.locator('.sg-knob').bounding_box()
+            assert joystick['width'] >= 72 and joystick['height'] >= 72
+            assert knob['width'] >= 44 and knob['height'] >= 44
+            assert page.evaluate('parseFloat(getComputedStyle(document.querySelector(".sg-client")).paddingTop) >= 4')
+            targets = page.locator('.sg-client button:visible')
+            for index in range(targets.count()):
+                box = targets.nth(index).bounding_box()
+                if box and box['width'] > 0 and box['height'] > 0:
+                    assert box['height'] >= 44, f"touch target below 44px: {box}"
             return page
 
         def communication(page):

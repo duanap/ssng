@@ -283,3 +283,16 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 
 - Added `test/http-room-contract.test.mjs` to exercise the actual createApp/Rooms HTTP path for room create/join, unique bearer credentials, unauthenticated state rejection, Origin rejection, non-host START rejection, and the explicit REPLICA_NOT_VERIFIED host start gate.
 - Included in `test:native-http`. The new native tests are committed but have not run in a complete checkout in this session.
+
+
+# SSNG engineering status: 2026-12-14 / stages 47–48
+
+## Stage 47: mobile landscape browser acceptance
+
+- Extended `tools/verify-hud-browser.py` to assert both target viewports are landscape, no horizontal overflow, HUD root height matches viewport, safe-area top padding is present, joystick and knob retain minimum dimensions, touch-action is none, and every visible HUD button is at least 44 CSS px high.
+- This strengthens the existing two-device-viewport browser smoke; it does not count as executed. The complete app, built HUD bundle, Playwright and Chromium remain unavailable in this session, so T47 is implemented but BLOCKED pending local execution.
+
+## Stage 48: ten-seat private task projection
+
+- Strengthened the existing real HTTP ten-seat stream test: each soldier receives six engineering task projections, impostors receive none in the FULL fixture, each task object exposes only id/type/completed, and task IDs never cross between players. Existing checks continue covering per-seat roles, no roles in spatial others, no session tokens in frames, stream takeover, generation reset and stale input rejection.
+- This is an engineering privacy invariant for the current fixture. It does not establish the original game's task allocation counts or official role ratios.

@@ -54,10 +54,15 @@ test('native HTTP: ten independent private streams, takeover, reset and generati
   const f=await fixture(t,10,'FULL');const streams=await Promise.all(f.all.map(p=>f.stream(p)));
   const frames=await Promise.all(streams.map(s=>s.next(x=>x.type==='state')));
   const views=frames.map(x=>x.state.state.round);assert.equal(views.filter(v=>v.self.role==='IMPOSTOR').length,2);assert.equal(views.flatMap(v=>v.tasks).length,48);
+  const taskLists=frames.map(frame=>frame.state.state.round.tasks);
   for(const [i,frame] of frames.entries()){
-    assert.equal(frame.state.state.round.self.id,f.all[i].state.self.id);
+    const round=frame.state.state.round,selfId=f.all[i].state.self.id;
+    assert.equal(round.self.id,selfId);
     assert.ok(frame.state.state.spatial.others.every(p=>!Object.hasOwn(p,'role')));
     assert.ok(f.all.every(p=>!JSON.stringify(frame).includes(p.token)));
+    assert.equal(taskLists[i].length,round.self.role==='SOLDIER'?6:0);
+    assert.ok(taskLists[i].every(task=>JSON.stringify(Object.keys(task).sort())===JSON.stringify(['completed','id','type'])));
+    for(let j=0;j<taskLists.length;j++)if(i!==j)for(const task of taskLists[j])assert.ok(!taskLists[i].some(own=>own.id===task.id),'another seat task leaked into private task list');
   }
   const replacement=await f.stream(f.all[1]);assert.equal((await streams[1].next(x=>x.type==='error')).code,'TRANSPORT_REPLACED');
   assert.equal((await replacement.next()).state.state.round.self.id,f.all[1].state.self.id);
