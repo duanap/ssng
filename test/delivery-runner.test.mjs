@@ -132,7 +132,7 @@ test('every transitive lock entry must include a version, HTTPS resolution and i
  const transitive={version:'1.2.3',resolved:'https://registry.npmjs.org/transitive/-/transitive-1.2.3.tgz',integrity};
  const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':rootPackage,'node_modules/socket.io':direct,'node_modules/transitive':transitive}};
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
- assert.deepEqual(dependencyProblems(root,'network'),['socket.io: missing','node_modules/transitive: installed package missing']);
+ assert.deepEqual(dependencyProblems(root,'network'),['node_modules/socket.io: installed package missing','node_modules/transitive: installed package missing']);
  mkdirSync(join(dir,'node_modules','socket.io'),{recursive:true});writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.4'}));
  mkdirSync(join(dir,'node_modules','transitive'),{recursive:true});writeFileSync(join(dir,'node_modules','transitive','package.json'),JSON.stringify({version:'1.2.3'}));
  assert.deepEqual(dependencyProblems(root,'network'),[]);
