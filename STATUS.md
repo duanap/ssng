@@ -197,3 +197,9 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Root package version advanced to 0.37.0-dev. npm 10.9.2 generated package-lock v3 offline from the dependency-free root manifest; root has no third-party dependencies. Verified `npm ci --ignore-scripts --offline --no-audit --no-fund` in a clean fixture using the same manifest/lock structure. No registry fetch required.
 - Delivery plan adds root-lock (offline npm ci) before root-check. Root package now also requires a valid lockfile, even when dependency-free. Optional packages require lockfile root identity, exact dependency declarations, every node_modules entry version, HTTPS resolved URL and SRI integrity, plus installed direct package versions.
 - Root lock committed in this stage; optional package lockfiles intentionally not invented. npm Registry DNS EAI_AGAIN and GitHub DNS resolution failure remain external blockers.
+
+
+# SSNG engineering status: 2026-12-14 / stage 38 (HTTP integration regression)
+
+- Added a createApp-level native HTTP test using real Rooms and Node Agent keep-alive. It sequences chunked oversized create (413), health (200), wrong media type (415), health (200) on one socket and asserts the client source port remains the same. Test is part of existing `test:server-hardening` command.
+- The parser unit tests were previously native-tested; the new complete createApp test has not yet run in this constrained environment because the full checkout is unavailable. It must not be counted as passed until the user runs it in a complete checkout.

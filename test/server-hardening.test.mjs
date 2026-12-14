@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {request as httpRequest} from 'node:http';
+import {request as httpRequest,Agent} from 'node:http';
 import {Rooms} from '../src/rooms.mjs';
 import {createApp} from '../src/server.mjs';
 
@@ -52,4 +52,24 @@ test('room request limits remain isolated from unrelated room state and do not b
  let now=0;const {base}=await server(t,{rooms:new Rooms({now:()=>now}),now:()=>now,maxRateLimitBuckets:1});
  const first=await fetch(base+'/api/health');assert.equal(first.status,200);
  now=10000;const second=await fetch(base+'/api/health');assert.equal(second.status,200);
+});
+
+test('createApp drains rejected chunked requests and reuses one keep-alive socket',{timeout:10000},async t=>{
+ const {base}=await server(t),agent=new Agent({keepAlive:true,maxSockets:1});
+ try{
+  const send=(path,chunks,type='application/json')=>new Promise((resolve,reject)=>{
+   const req=httpRequest({host:'127.0.0.1',port:Number(new URL(base).port),path,method:chunks?'POST':'GET',agent,headers:chunks?{'Content-Type':type,'Transfer-Encoding':'chunked'}:{}},res=>{
+    const remotePort=req.socket.remotePort;let body='';res.setEncoding('utf8');res.on('data',part=>body+=part);res.on('end',()=>resolve({status:res.statusCode,body,remotePort}));
+   });
+   req.on('error',reject);for(const chunk of chunks??[])req.write(chunk);req.end();
+  });
+  const oversized=await send('/api/create',['{"name":"','x'.repeat(3000),'y'.repeat(3000),'"}']);
+  assert.equal(oversized.status,413);assert.deepEqual(JSON.parse(oversized.body),{error:'BODY_TOO_LARGE'});
+  const afterOversized=await send('/api/health');
+  assert.equal(afterOversized.status,200);assert.equal(afterOversized.remotePort,oversized.remotePort);
+  const wrongType=await send('/api/create',['not json'],'text/plain');
+  assert.equal(wrongType.status,415);assert.deepEqual(JSON.parse(wrongType.body),{error:'JSON_REQUIRED'});
+  const afterWrongType=await send('/api/health');
+  assert.equal(afterWrongType.status,200);assert.equal(afterWrongType.remotePort,oversized.remotePort);
+ }finally{agent.destroy();}
 });

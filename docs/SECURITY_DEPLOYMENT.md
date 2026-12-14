@@ -71,3 +71,8 @@ HTTPS 证书有效，WebSocket 跨域禁止，必要 CSP、Permissions-Policy `m
 将请求体解析从 server.mjs 抽离到无 HTTP/房间依赖的 `src/request-body.mjs`，用 `RequestBodyError` 明确传递 400/413/415。拒绝错误媒体类型、非法 Content-Length、过大 Content-Length；chunked 数据在第一个超限分块即停止缓存并切换 drain；仅接受 JSON object，拒绝数组/标量。上限强制为 1 byte–1 MiB，现有普通接口 4 KiB、语音接口 64 KiB。新增六项原生单元测试，便于不启动房间/媒体服务独立回归。
 
 限流桶清理每个时间窗口最多完整扫描一次，避免容量饱和时每个陌生来源都触发 O(capacity) 的清理循环；新窗口第一次请求或周期清理完成回收。
+
+
+## Stage 38：真实服务入口的 HTTP 连接复用
+
+请求体拒绝回归扩展至 createApp 入口，验证 chunked 413 与错误 Content-Type 415 后同一 Keep-Alive 连接可继续请求健康检查。保持 Node 默认请求超时和现有 body 字节上限，不放宽代理信任或 API 限流。
