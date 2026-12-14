@@ -18,7 +18,11 @@ export async function readJson(req,maxBytes=4096){
   if(size>maxBytes){req.resume?.();throw new RequestBodyError('BODY_TOO_LARGE',413);}
   chunks.push(part);
  }
- let data;try{data=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw new RequestBodyError('INVALID_JSON',400);}
+ let data;
+ try{
+  const decoded=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(Buffer.concat(chunks));
+  data=JSON.parse(decoded);
+ }catch{throw new RequestBodyError('INVALID_JSON',400);}
  if(!data||typeof data!=='object'||Array.isArray(data))throw new RequestBodyError('INVALID_JSON',400);
  return data;
 }

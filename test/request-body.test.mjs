@@ -92,3 +92,15 @@ test('native HTTP drains an unsupported media type and keeps the connection reus
  });
  assert.equal(healthy.status,200);assert.equal(rejected.remotePort,healthy.remotePort);
 });
+
+test('invalid UTF-8 byte sequences and a UTF-8 BOM are rejected as invalid JSON',async()=>{
+ const invalid=[
+  Buffer.from([0x7b,0x22,0x78,0x22,0x3a,0xc3,0x28,0x7d]),
+  Buffer.from([0x7b,0x22,0x78,0x22,0x3a,0xe2,0x82,0x7d]),
+  Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),Buffer.from('{"x":1}')])
+ ];
+ for(const bytes of invalid){
+  const req={headers:{'content-type':'application/json'},async *[Symbol.asyncIterator](){yield bytes;}};
+  await assert.rejects(readJson(req),e=>e instanceof RequestBodyError&&e.code==='INVALID_JSON'&&e.status===400);
+ }
+});
