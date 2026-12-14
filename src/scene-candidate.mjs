@@ -57,6 +57,6 @@ export function validateSceneCandidate(m){
  const nodes=new Set(m.passages.nodes.map(p=>p.id)),links=new Set();
  for(const p of m.passages.links){requireValue(nodes.has(p.from)&&nodes.has(p.to)&&p.from!==p.to&&cited(p.evidence,"WALKTHROUGH")&&!links.has(p.from+"\0"+p.to),"INVALID_PASSAGE_LINK");links.add(p.from+"\0"+p.to);}
  requireValue([...nodes].every(id=>m.passages.links.some(p=>p.from===id)),"MISSING_PASSAGE_EXIT");
- requireValue(m.asset&&typeof m.asset.path==="string"&&/^assets\/[a-zA-Z0-9_-]+\.glb$/.test(m.asset.path)&&/^[a-f0-9]{64}$/.test(m.asset.sha256)&&Number.isSafeInteger(m.asset.bytes)&&m.asset.bytes>0&&m.asset.bytes<=30_000_000&&m.asset.license==="INDEPENDENT_OR_LICENSED"&&typeof m.asset.licenseRecord==="string"&&m.asset.licenseRecord.trim().length>0&&m.asset.licenseRecord.length<=1024&&!/[\\p{C}]/u.test(m.asset.licenseRecord)&&cited(m.asset.evidence,"REVIEW"),"INVALID_ASSET");
+ requireValue(m.asset&&typeof m.asset.path==="string"&&/^assets\/[a-zA-Z0-9_-]+\.glb$/.test(m.asset.path)&&/^[a-f0-9]{64}$/.test(m.asset.sha256)&&Number.isSafeInteger(m.asset.bytes)&&m.asset.bytes>0&&m.asset.bytes<=30_000_000&&m.asset.license==="INDEPENDENT_OR_LICENSED"&&typeof m.asset.licenseRecord==="string"&&m.asset.licenseRecord.trim().length>0&&m.asset.licenseRecord.length<=1024&&!/[\p{C}]/u.test(m.asset.licenseRecord)&&cited(m.asset.evidence,"REVIEW"),"INVALID_ASSET");
  return {id:m.id,rooms:8,paths:m.paths.length,tasks:m.tasks.length,passages:nodes.size,verification:"STRUCTURAL_ONLY",productionAllowed:false};
 }

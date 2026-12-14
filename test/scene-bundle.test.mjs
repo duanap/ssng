@@ -48,7 +48,8 @@ test('corruption, false license or same-path asset declarations are rejected',as
  let f=fixture();f.actorGlbBytes[0]=0;await assert.rejects(auditSceneBundle(f),/ACTOR_ASSET_MISMATCH/);
  f=fixture();let a=JSON.parse(f.actorManifestBytes);a.roleNeutral=false;f.actorManifestBytes=encode(a);await assert.rejects(auditSceneBundle(f),/INVALID_ACTOR_MANIFEST/);
  f=fixture();a=JSON.parse(f.actorManifestBytes);a.asset.path='assets/map.glb';f.actorManifestBytes=encode(a);await assert.rejects(auditSceneBundle(f),/DUPLICATE_PACKAGE_ASSET/);
- f=fixture();a=JSON.parse(f.actorManifestBytes);a.asset.licenseRecord=' \\n';f.actorManifestBytes=encode(a);await assert.rejects(auditSceneBundle(f),/INVALID_ACTOR_MANIFEST/);
+ f=fixture();a=JSON.parse(f.actorManifestBytes);a.asset.licenseRecord='   ';f.actorManifestBytes=encode(a);await assert.rejects(auditSceneBundle(f),/INVALID_ACTOR_MANIFEST/);
+ f=fixture();a=JSON.parse(f.actorManifestBytes);a.asset.licenseRecord='bad'+String.fromCharCode(0);f.actorManifestBytes=encode(a);await assert.rejects(auditSceneBundle(f),/INVALID_ACTOR_MANIFEST/);
  f=fixture();const m=JSON.parse(f.manifestBytes);delete m.asset.licenseRecord;f.manifestBytes=encode(m);await assert.rejects(auditSceneBundle(f),/INVALID_ASSET/);
  f=fixture();const invalid=JSON.parse(f.manifestBytes);invalid.scale.evidence=['walk'];f.manifestBytes=encode(invalid);await assert.rejects(auditSceneBundle(f),/UNMEASURED_SCALE/);
 });
