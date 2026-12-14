@@ -63,3 +63,5 @@ npm run replica:readiness
 \`\`\`
 
 退出码 0 只表示证据包文件/元数据校验通过，不代表原版内容已核实。SHA-256 由工具对真实文件字节重新计算；manifest 声明不能替代文件。审核人应使用离线副本，避免在校验期间修改文件。
+
+Manifest JSON is read through a no-follow file handle into a fixed 2 MB maximum buffer; the verifier does not use unbounded readFile for manifests. A symlink manifest is rejected. Artifact contents are streamed in bounded 1 MiB chunks for hashing.

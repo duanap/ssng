@@ -113,3 +113,5 @@ Workspace/link package entries are rejected rather than silently skipped; option
 
 - 可选 Playwright HUD 验收增加横屏断言、根节点无水平溢出、视口高度、safe-area 顶部内边距、摇杆/摇杆钮尺寸、touch-action 和所有可见 HUD 按钮至少 44 CSS px。仍需本机 Playwright/Chromium 和 HUD 构建，未执行不计通过。
 - 十人原生 HTTP 流测试进一步验证每个座位只收到自己的任务列表：特种兵六项工程任务、内鬼零项；任务投影只包含 id/type/completed，任意两名玩家的任务 ID 不交叉。仍是工程夹具验收，不代表原版任务分配规则已核验。
+
+Evidence intake also bounds manifest reads before allocation (2 MB) and rejects manifest symlinks; artifact hashing remains streamed with stable-file checks.

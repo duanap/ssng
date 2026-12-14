@@ -308,3 +308,9 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - The optional Playwright HUD smoke was strengthened but not run; it still requires a locally built HUD, Playwright and Chromium. No real phone/browser acceptance is claimed.
 - New root tests: evidence-package 9, task-evidence 3, scene-bundle 2 and HTTP room contract 2 = 16. Declared totals now 364 root / 367 including optional packages; these are counts, not pass totals.
 - Root package and lock are both 0.41.0-dev. Optional third-party packages remain blocked by absent authentic lockfiles and registry access. No user evidence, original map, licensed model or visual reference was fabricated.
+
+
+## Stage 49: bounded evidence manifest I/O
+
+- Replaced unbounded manifest `readFile` with a no-follow file handle, pre-allocation 2 MB size check and bounded positional reads; file identity/size/timestamps are rechecked after reading. Missing evidence directories and artifact directories now return stable error codes.
+- Added native tests for manifest symlink rejection and oversized manifest rejection. These tests are committed but not executed without the complete Node checkout.

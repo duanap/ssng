@@ -72,8 +72,11 @@ function signatureOk(type,p){
 }
 async function readManifest(path){
  let h;try{h=await open(path,FLAGS);}catch{fail("EVIDENCE_MANIFEST_UNREADABLE");}
- try{const before=await h.stat({bigint:true});if(!before.isFile()||before.size<1n||before.size>BigInt(MAX_MANIFEST_BYTES))fail("INVALID_EVIDENCE_MANIFEST_FILE");
-  const bytes=await h.readFile(),after=await h.stat({bigint:true});if(!unchanged(before,after))fail("EVIDENCE_FILE_CHANGED");
+ try{
+  const before=await h.stat({bigint:true});if(!before.isFile()||before.size<1n||before.size>BigInt(MAX_MANIFEST_BYTES))fail("INVALID_EVIDENCE_MANIFEST_FILE");
+  const size=Number(before.size),bytes=Buffer.alloc(size);let position=0;
+  while(position<size){const r=await h.read(bytes,position,Math.min(65536,size-position),position);if(r.bytesRead<1)fail("EVIDENCE_FILE_CHANGED");position+=r.bytesRead;}
+  const after=await h.stat({bigint:true});if(!unchanged(before,after))fail("EVIDENCE_FILE_CHANGED");
   try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));}catch{fail("INVALID_EVIDENCE_MANIFEST_JSON");}
  }finally{await h.close();}
 }
@@ -98,10 +101,13 @@ function refCoverage(artifacts,field,ids,baseline,selected){
 }
 export async function auditEvidencePackage(directory){
  if(typeof directory!=="string"||!directory.trim())fail("EVIDENCE_DIRECTORY_REQUIRED");
- const requested=resolve(directory),rs=await lstat(requested);if(!rs.isDirectory()||rs.isSymbolicLink())fail("INVALID_EVIDENCE_DIRECTORY");
+ const requested=resolve(directory);let rs;try{rs=await lstat(requested);}catch{fail("INVALID_EVIDENCE_DIRECTORY");}
+ if(!rs.isDirectory()||rs.isSymbolicLink())fail("INVALID_EVIDENCE_DIRECTORY");
  const root=await realpath(requested),manifest=await readManifest(resolve(root,"manifest.json")),checked=validateEvidenceManifest(manifest);
- const dir=resolve(root,"artifacts"),ds=await lstat(dir);if(!ds.isDirectory()||ds.isSymbolicLink())fail("INVALID_ARTIFACT_DIRECTORY");
- const entries=await readdir(dir,{withFileTypes:true}),expected=new Set([...checked.paths].map(p=>p.slice(10)));
+ const dir=resolve(root,"artifacts");let ds;try{ds=await lstat(dir);}catch{fail("INVALID_ARTIFACT_DIRECTORY");}
+ if(!ds.isDirectory()||ds.isSymbolicLink())fail("INVALID_ARTIFACT_DIRECTORY");
+ let entries;try{entries=await readdir(dir,{withFileTypes:true});}catch{fail("ARTIFACT_DIRECTORY_UNREADABLE");}
+ const expected=new Set([...checked.paths].map(p=>p.slice(10)));
  for(const e of entries){if(!e.isFile()||e.isSymbolicLink())fail("UNSAFE_ARTIFACT_ENTRY");if(!expected.has(e.name))fail("UNREFERENCED_ARTIFACT_FILE");}
  if(entries.length!==expected.size)fail("MISSING_ARTIFACT_FILE");
  for(const a of manifest.artifacts)await hashArtifact(resolve(dir,a.path.slice(10)),a);

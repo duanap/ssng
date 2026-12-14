@@ -50,3 +50,10 @@ test("pure manifest validation requires video durations and task recording obser
  const video=artifact(mp4,{path:"artifacts/run.mp4",mediaType:"video/mp4",kind:"TASK_RECORDING",bytes:mp4.length,sha256:sha(mp4),durationMs:1000,observations:[{taskType:"PIPE",behavior:"START",atMs:1001,note:"late"}]});
  assert.throws(()=>validateEvidenceManifest(manifest([video])),/INVALID_OBSERVATION_TIME/);
 });
+
+test("manifest symlinks are rejected and oversized manifests fail before parsing",async t=>{
+ const root=await fixture(t);await rm(join(root,"manifest.json"));await symlink(join(root,"artifacts","map.png"),join(root,"manifest.json"));
+ await assert.rejects(auditEvidencePackage(root),/EVIDENCE_MANIFEST_UNREADABLE/);
+ await rm(join(root,"manifest.json"));await writeFile(join(root,"manifest.json")," ".repeat(2_000_001));
+ await assert.rejects(auditEvidencePackage(root),/INVALID_EVIDENCE_MANIFEST_FILE/);
+});
