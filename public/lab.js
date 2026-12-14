@@ -2,6 +2,7 @@ import {StreamParser} from './stream.js';
 import {SnapshotBuffer,InputState,joystickVector} from './lab-client.js';
 import {LocalPrediction} from './prediction.js';
 import {voicePolicyForFrame} from './voice-policy.js';
+import {exileNotice,exileModeName} from './exile-mode.js';
 import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
 import {auxiliaryControls,monitorSnapshot,monitorVisible} from './aux-controls.js';
 const $=id=>document.getElementById(id);
@@ -122,7 +123,7 @@ async function control(type){
   if(commandBusy||!lobby)return;commandBusy=true;render();
   try{
     const body={type};
-    if(type==='LAB_START')body.suite=$('lab-suite').value;
+    if(type==='LAB_START'){body.suite=$('lab-suite').value;body.exileMode=$('exile-mode').value;}
     if(type==='LAB_RESET')body.generation=snapshots.latest?.generation??lobby.lab.generation;
     const result=await api('lab/command',body);
     if(result.reset)resetState();else accept(result);
@@ -325,11 +326,14 @@ function render(){
   $('start').disabled=commandBusy||!lobby||lobby.lab.active||lobby.host!==lobby.self.id||lobby.players.length<2||!lobby.players.every(p=>p.ready&&p.connected);
   if($('lab-suite').value==='EXTENDED'&&lobby?.players.length<3)$('start').disabled=true;
   $('lab-suite').disabled=commandBusy||!lobby||lobby.host!==lobby.self.id||!!lobby.lab.active;
+  $('exile-mode').disabled=$('lab-suite').disabled;
   syncVoice();if(!active)return;
   const {round:r,spatial,nearby,navigation,communication:c,bodies}=f.state,a=auxiliaryControls(f),actionPhase=r.phase==='ACTION'&&r.self.alive&&!a.inside;
   const sample=snapshots.sample(performance.now());
   $('identity').textContent=(roleName[r.self.role]??r.self.role)+(r.self.promoted?' · 已晋升':'')+(r.self.alive?' · 存活':' · 已淘汰');
-  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'全任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速');$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
+  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'全任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速')+' · '+exileModeName(f.exileMode);$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
+  const exile=connected&&performance.now()-lastFrameAt<1200&&r.phase!=='MEETING'?exileNotice(f.exileMode,r.lastExile,lobby.players):null;
+  $('exile-result').hidden=!exile;$('exile-result').textContent=exile??'';
   $('reset').hidden=lobby.host!==lobby.self.id;$('reset').disabled=commandBusy;
   $('action').hidden=!actionPhase;$('position').textContent='本人坐标 X/Z：'+point(spatial.self.position);
   $('look-value').textContent=Math.round(spatial.self.yaw*180/Math.PI)+'°';
@@ -415,6 +419,7 @@ $('mobile-hud-open').addEventListener('click',()=>void openMobileHud());
 $('voice-toggle').addEventListener('click',()=>void toggleVoice());
 $('voice-mic').addEventListener('click',()=>void startVoiceMic());
 $('lab-suite').addEventListener('change',render);
+$('exile-mode').addEventListener('change',render);
 $('start').addEventListener('click',()=>void control('LAB_START'));
 $('reset').addEventListener('click',()=>void control('LAB_RESET'));
 $('refresh').addEventListener('click',()=>void fetchLobby());

@@ -1,6 +1,7 @@
 // Framework-independent projection for the mobile client. Never infer hidden roles.
 import {auxiliaryControls} from '../public/aux-controls.js';
 import {taskName,activeChallenge,taskCommand} from '../public/task-controls.js';
+import {exileNotice,exileModeName} from '../public/exile-mode.js';
 const roles={SOLDIER:'特种兵',IMPOSTOR:'内鬼',SPY:'双面间谍'};
 export function mobileHud(frame,{connected=false,now=0,receivedAt=0,busy=false,players=[]}={}){
  const r=frame?.state?.round,s=frame?.state;
@@ -32,7 +33,7 @@ export function mobileHud(frame,{connected=false,now=0,receivedAt=0,busy=false,p
   for(const id of a.inspect)add('inspect:'+m.deadline+':'+id,'查证 '+name(id),{type:'INSPECT',target:id},'meeting');
   if(m.phase==='VOTE'&&!m.voted){for(const id of m.voters.filter(id=>id!==r.self.id))add('vote:'+m.deadline+':'+id,name(id),{type:'VOTE',target:id},'meeting');add('skip:'+m.deadline,'弃权',{type:'VOTE',target:null},'meeting');}
  }
- return {generation:frame?.generation??0,revision:frame?.revision??0,fresh,canMove:!!(fresh&&free&&!busy),phase:r?.phase??'WAITING',role:roles[r?.self?.role]??'未知',promoted:!!r?.self?.promoted,alive,inside:a.inside,remaining:Math.max(0,r?.remaining??0),progress:{completed:r?.progress?.completed??0,total:r?.progress?.total??0},tasks:(r?.tasks??[]).map(t=>({id:t.id,label:taskName(t.type),completed:!!t.completed})),task,commands,meeting:m?{phase:m.phase,speaker:m.speaker?name(m.speaker):null,remaining:Math.max(0,m.deadline-s.spatial.at),voted:m.voted}:null,emergency:r?.sabotage?.bomb?.remainingMs??null,outcome:r?.outcome??null,inspection:(r?.inspection?.results??[]).map(x=>({name:name(x.id),result:roles[x.result]??x.result})),at:s?.spatial?.at??0};
+ return {generation:frame?.generation??0,revision:frame?.revision??0,fresh,canMove:!!(fresh&&free&&!busy),phase:r?.phase??'WAITING',role:roles[r?.self?.role]??'未知',promoted:!!r?.self?.promoted,alive,inside:a.inside,remaining:Math.max(0,r?.remaining??0),progress:{completed:r?.progress?.completed??0,total:r?.progress?.total??0},tasks:(r?.tasks??[]).map(t=>({id:t.id,label:taskName(t.type),completed:!!t.completed})),task,commands,meeting:m?{phase:m.phase,speaker:m.speaker?name(m.speaker):null,remaining:Math.max(0,m.deadline-s.spatial.at),voted:m.voted}:null,emergency:r?.sabotage?.bomb?.remainingMs??null,outcome:r?.outcome??null,exileMode:exileModeName(frame?.exileMode),exileNotice:fresh&&r?.phase!=='MEETING'?exileNotice(frame?.exileMode,r?.lastExile,players):null,inspection:(r?.inspection?.results??[]).map(x=>({name:name(x.id),result:roles[x.result]??x.result})),at:s?.spatial?.at??0};
 }
 // IDs are recomputed from the newest frame; a button cannot target an old round.
 export function resolveHudIntent(frame,context,{generation,id,sessionId,seq,action}){

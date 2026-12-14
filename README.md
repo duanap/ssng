@@ -107,3 +107,7 @@ Voice permissions now require a fresh authenticated game snapshot. Local media i
 ## Stage 14: complete dependency-free root regression
 
 Lobby stream takeover now explicitly stops the old client's retry/poll/command queue while retaining the current seat for the new connection. Run `npm run test:lobby` for focused regressions, or `node --test` for the root suite. All 39 root test files were reconstructed and passed 190/190 under Node.js 22.16.0. Optional dependency builds and real browser/WebGL/audio acceptance are not included. An optional Python Playwright lobby smoke script is provided; the current browser environment blocked loopback navigation. See docs/NATIVE_VALIDATION_STAGE14.md.
+
+## Stage 15: open/hidden exile modes
+
+The host can select OPEN or HIDDEN in the loopback engineering lab; server locks it for that generation and projects only the authorized exile result. Both lab and Vue HUD display it without inferring living roles. No task/map/asset release gate changes. Focused test command: `npm run test:exile`. See docs/EXILE_MODE.md and docs/research/2021-baseline.md for source-version limitations and actual validation.

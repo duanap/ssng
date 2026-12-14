@@ -1,22 +1,20 @@
-# SSNG engineering status: 2026-12-14 / stage 14
+# SSNG engineering status: 2026-12-14 / stage 15
 
-Development branch only. No replacement original map, generated assets, paid GitHub features, Actions, merge or deployment. Formal START and production startup remain blocked.
+Development branch only. No invented original map/remaining tasks, generated visual references, paid GitHub features, GitHub Actions, main merge or deployment. Formal START and production startup remain blocked.
 
 ## Implemented
 
-- Lobby NDJSON subscription takeover now emits a final TRANSPORT_REPLACED error to the old stream before ending it. New stream keeps the existing authenticated seat, readiness and preferences.
-- Lobby client treats takeover as terminal for that page: stops reconnect/poll loops, freezes controls, hides lab entry, cancels queued commands and ignores stale results. Displays a manual refresh instruction. This is cooperative client behavior, not server-side revocation of the shared token; an already accepted request may still finish.
-- Added three red/green regressions: one actual HTTP takeover test, two tests executing the real dependency-free app module in Node VM with DOM/fetch/timer stubs. Updated existing stream regression.
-- Added optional tools/verify-lobby-browser.py covering mobile landscape viewport, create/join/ready/reload and takeover. Browser execution remains blocked by environment policy.
+- Explicit host-only OPEN/HIDDEN exile disclosure option for the engineering lab. Room stores mode per generation, resets it on teardown, validates before creating a match, keeps older API callers on HIDDEN. UI defaults OPEN.
+- Existing authoritative Round.revealExile policy now wired to selected mode. Public/private state retains current rules, role allocation, voting, promotion and outcome. OPEN reveals the exiled role only; HIDDEN reveals only id. Both legacy lab and Vue HUD show the authorized announcement and mode; no roster-based inference.
+- Evidence: April 14 official mode announcement, April 16 exile disclosure overview, July 26 secondary explicit mode distinction. Later evidence is not the same client build. Exact role display (especially spy), remaining counts and original UI remain unverified; R03 partially supported, not closed. No progress on the two name-only tasks or measured geometry.
 
-## Verification
+## Actual verification
 
-- Reconstructed all 39 root test files and required modules from exact Git blobs in a local Node.js 22.16.0 workspace. Replaced the previous derived nine-case prediction subset with the complete original test file. Re-ran all tests with actual Node ESM and TCP/HTTP.
-- **Complete root suite: 190 tests, 190 pass, 0 fail, 0 skipped, 0 cancelled.** Previous 78 passing + 109 additional existing cases + 3 new cases. All 83 reconstructed files match candidate Git hashes. This is full root test coverage, not a complete checkout or full npm run check.
-- Three new regressions reproduced failures before the fix and passed afterward. All pre-existing root tests are now executed, including map validation, client motion, role policies, task challenges, room/HTTP/stream, voice controller and physics adapter tests.
-- Actual Chromium 144.0.7559.96 launched with installed Python Playwright, but initial loopback navigation was denied by ERR_BLOCKED_BY_ADMINISTRATOR. No browser/phone pass claimed. GitHub/npm direct DNS remains unavailable. No optional dependencies were installed.
-- 190 root cases + 3 optional native acceptance cases = 193 declared automated cases. The optional Socket.IO (2) and Rapier WASM (1) acceptance cases remain unexecuted. Actual audio, Vue/Three.js build, WebGL, touch device and browser behavior remain unverified.
+- Native Node.js 22.16.0: **4/4** new pure display cases pass. Both exact local Git blobs match committed files (docs/EXILE_MODE.md).
+- Connector JS: **5/5** new mode integration tests, **15/15** existing lab/full/extended tests pass. Actual domain modules with deterministic crypto/clone substitutes; not native network or browser execution.
+- 24 distinct cases executed this round. 11 new root cases (5 room, 4 display, 2 native HTTP). Prior stage 14 documented 190 root + 3 optional: now 201 root / 204 total declared, not all passed. Two new HTTP cases are source only. Full npm run check not re-executed because current local filesystem retains only partial checkout; npm ping returned EAI_AGAIN. No optional dependencies installed and no real browser/media/physics pass.
+- Syntax of changed JS checked by connector JS parser; the native helper also passed node --check. See docs/EXILE_MODE.md.
 
 ## Remaining
 
-The dependency-free engineering lab is covered by the complete root suite; genuine 3D map measurements, two missing original task interactions, approved assets, optional runtime builds, real browser and voice acceptance remain release blockers. See docs/NATIVE_VALIDATION_STAGE14.md.
+Complete original map and remaining two original task interactions; resolve evidence for exact modes; build real Vue/Three.js/Socket.IO/mediasoup/Rapier runtime, run actual device and media acceptance. Need usable repository/package access and same-version recordings/measurements. Do not equate engineering lab with a finished original replica.

@@ -3,7 +3,9 @@ import {randomInt} from 'node:crypto';
 import {MatchSession,assignRoles} from './match-session.mjs';
 import {geometry} from './spatial.mjs';
 import {createLabTaskSuite,fixtureTasks} from './lab-task-suite.mjs';
-export function createFixtureMatch(roster,now,{random=randomInt,suite='QUICK'}={}){
+import {DEFAULT_EXILE_MODE,isExileMode} from '../public/exile-mode.js';
+export function createFixtureMatch(roster,now,{random=randomInt,suite='QUICK',exileMode=DEFAULT_EXILE_MODE}={}){
+  if(!isExileMode(exileMode))throw Error('INVALID_EXILE_MODE');
   // Deliberately neutral test coordinate plane. NOT an underground-base map.
   const n=roster.length,impostors=n>=7?2:1,extended=suite==='EXTENDED',spies=extended?1:0;
   if(extended&&n<3)throw Error('LAB_EXTENDED_MIN_PLAYERS');
@@ -31,7 +33,7 @@ export function createFixtureMatch(roster,now,{random=randomInt,suite='QUICK'}={
       spy:{promotionCooldownMs:1000},
       pistol:{unlock:p=>p.completed>=1,canPickup:()=>true,canFire:()=>true,allowFriendly:true},
       inspection:{grantOn:"DISCOVER",canGrant:a=>a.alive&&a.role==="SOLDIER",canInspect:(a,b,c)=>a.role==="SOLDIER"&&c.phase==="MEETING",reveal:b=>b.role==="SOLDIER"?"SOLDIER":"IMPOSTOR",expireOnMeetingEnd:true}
-    }:{}),actionMs:480000,initialCooldownMs:0,eliminateCooldownMs:60000,taskTtlMs:45000,canEliminate:()=>true,canMeet:()=>true,canTask:p=>p.alive,speakerOrder:ids=>ids,resolveOutcome:c=>c[0],clearBodiesOnMeeting:true,revealExile:false,timeoutWinner:"IMPOSTOR",
+    }:{}),actionMs:480000,initialCooldownMs:0,eliminateCooldownMs:60000,taskTtlMs:45000,canEliminate:()=>true,canMeet:()=>true,canTask:p=>p.alive,speakerOrder:ids=>ids,resolveOutcome:c=>c[0],clearBodiesOnMeeting:true,revealExile:exileMode==='OPEN',timeoutWinner:"IMPOSTOR",
       meeting:{speechMs:3000,voteMs:10000,allowSelf:false,allowChange:false,earlyClose:true,resolve},
       sabotage:{initialMs:0,cooldownMs:90000,bombMs:60000,smokeMs:12000,taskTtlMs:60000,meetingClock:"PAUSE",blockMeetingDuringBomb:true,endSmokeOnMeeting:true,selectBombPoints:()=>["fixture-east","fixture-west"],canSabotage:()=>true,canDefuse:()=>true,bombDefinition:profile.emergency}
     }});

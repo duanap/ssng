@@ -35,3 +35,9 @@ Rechecked the April 14 update notice (S01), April 16 contemporary descriptions (
 ## Stage 11: archive interaction evidence
 
 - S24: [2021-04-28 player guide: archive unlock](https://jingyan.baidu.com/article/5bbb5a1b2caa0552eaa1792c.html). Text identifies four switches moved to the middle and mentions a cabinet in the power room. This is a contemporaneous single-source interaction lead, not measured geometry; exact client build, tolerances, lock reset behavior and visual presentation remain unconfirmed. Implemented an explicitly synthetic numeric-slider adapter in the engineering lab only. Medicine and lab restart remain name-only. G1–G5 unchanged.
+
+## Stage 15: open/hidden exile disclosure
+
+- S01 (official 2021-04-14 release notice) confirms both open and hidden modes; S02 (2021-04-16 overview) explicitly describes displaying the exiled player's identity. S25: [2021-07-26 3DM guide](https://shouyou.3dmgame.com/gl/303368.html) explicitly distinguishes disclosure of a voted-out impostor in open mode and concealment in hidden mode. S25 is a later secondary source, not a measured April client session.
+- The engineering lab now supports an immutable host-selected OPEN/HIDDEN mode with the existing Round.revealExile policy. Only lastExile is affected; living identities, ballots, role counts, winner, skills and task progress are not changed. OPEN projects the exact exiled role in the fixture, including SOLDIER/SPY; the original exact role text/spy disclosure and remaining-player counts still need same-version evidence. R03 is partially supported, not closed.
+- Searches for medicine configuration and experiment restart found only the original names or generic advice; no operation sequence or completion rule was verified. The April 16 Xiaomi video listing remains a lead, not frame-reviewed. Geometry and asset gates unchanged.

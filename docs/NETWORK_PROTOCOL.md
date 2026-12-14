@@ -97,3 +97,7 @@ type PlayerView = {
 ## Stage 14 lobby takeover
 
 When a new /api/stream subscription replaces one for the same authenticated token, the old reader receives a final NDJSON error with code TRANSPORT_REPLACED and ends. The browser marks the page replaced, stops automatic reconnect and polling, disables controls, suppresses queued work and ignores stale responses. Manual refresh can reopen the seat. This does not revoke the shared bearer token or undo already accepted requests; per-device authorization is not introduced by this change.
+
+## Stage 15 明暗牌工程协议
+
+LAB_START 可传 exileMode: OPEN 或 HIDDEN；仅房主，开局成功后本代次不可修改。省略字段兼容旧工程客户端（HIDDEN），本机页面初始选项为 OPEN；null 和其他值拒绝 INVALID_EXILE_MODE (400)。lobby.lab.exileMode 与每帧 exileMode 同步，重置后 lobby 字段为 null。现有 Round.lastExile 在 OPEN 时为 {id,role}，HIDDEN 时为 {id}；未放逐时 null。两端均不从玩家列表推断身份；新会议隐藏上一条公告。正式模式门禁不变。
