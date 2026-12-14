@@ -104,7 +104,7 @@ export class Rooms {
     requireThat(!room.match,'LAB_IN_PROGRESS',409);
     return this.#add(room, name);
   }
-  #auth(token) {
+  #auth(token,frameGeneration) {
     requireThat(typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token), 'UNAUTHORIZED', 401);
     const hash=tokenHash(token),session=this.#sessions.get(hash);
     requireThat(session, 'SESSION_EXPIRED', 401);
@@ -112,9 +112,17 @@ export class Rooms {
     // Authentication checks the caller's room exactly at its deadlines.
     // The periodic sweep and room creation/join own global cleanup.
     try{
-      this.#sweepRoom(room,now);
+      const synced=this.#sweepRoom(room,now,frameGeneration===undefined);
       requireThat(this.#sessions.get(hash)===session,'SESSION_EXPIRED',401);
-      if(!player.connected){player.connected=true;room.version++;this.#syncLabConnections(room);}
+      if(frameGeneration!==undefined){
+        requireThat(synced,'LAB_RUNTIME_FAILURE',503);
+        requireThat(room.match&&room.generation===frameGeneration,'LAB_GENERATION',409);
+      }
+      if(!player.connected){
+        player.connected=true;room.version++;
+        const connected=this.#syncLabConnections(room);
+        if(frameGeneration!==undefined)requireThat(connected,'LAB_RUNTIME_FAILURE',503);
+      }
       player.seen=room.lastActive=now;
       this.#transfer(room);
       return session;
@@ -197,13 +205,12 @@ export class Rooms {
   }
   labFrame(token,generation){
     requireThat(this.labEnabled,'NOT_FOUND',404);
-    const session=typeof token==='string'?this.#sessions.get(tokenHash(token)):null;
-    requireThat(session,'SESSION_EXPIRED',401);
-    const {room,player}=session;
-    requireThat(room.match&&room.generation===generation,'LAB_GENERATION',409);
-    if(!player.connected){player.connected=true;room.version++;requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);this.#notifyMedia();}
-    player.seen=room.lastActive=this.#now();
-    return this.#labView(room,player);
+    requireThat(Number.isSafeInteger(generation)&&generation>0,'LAB_GENERATION',409);
+    // A server-push frame is a lease renewal, never a way around the exact
+    // grace/idle deadline or a way for an old generation to renew a seat.
+    const {room,player}=this.#auth(token,generation),version=room.version;
+    try{return this.#labView(room,player);}
+    finally{if(room.version!==version)this.#notifyMedia();}
   }
   labInput(token,body){try{return this.#labInput(token,body);}finally{this.#notifyMedia();}}
   #labInput(token,body){
@@ -288,14 +295,16 @@ export class Rooms {
     if (room.host !== id) {room.host = id; room.version++;}
   }
   sweep(){try{return this.#sweep();}finally{this.#notifyMedia();}}
-  #sweepRoom(room,now){
+  #sweepRoom(room,now,alwaysSync=true){
+    let changed=false;
     for(const p of room.players.values()){
-      if(now-p.seen>=this.graceMs){this.#remove(room,p,'PLAYER_EXPIRED');continue;}
-      if(p.connected&&now-p.seen>=this.offlineMs){p.connected=false;room.version++;}
+      if(now-p.seen>=this.graceMs){this.#remove(room,p,'PLAYER_EXPIRED');changed=true;continue;}
+      if(p.connected&&now-p.seen>=this.offlineMs){p.connected=false;room.version++;changed=true;}
     }
-    if(!room.players.size)return;
-    if(now-room.lastActive>=this.idleMs){for(const p of room.players.values())this.#remove(room,p,'ROOM_IDLE');return;}
-    this.#transfer(room);this.#syncLabConnections(room);
+    if(!room.players.size)return true;
+    if(now-room.lastActive>=this.idleMs){for(const p of room.players.values())this.#remove(room,p,'ROOM_IDLE');return true;}
+    this.#transfer(room);
+    return alwaysSync||changed?this.#syncLabConnections(room):true;
   }
   #sweep(){
     const now=this.#now();
