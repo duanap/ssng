@@ -32,7 +32,7 @@ export function fixtureTasks(players,suite,types){
   const id="fixture-task-"+i+(suite==="QUICK"?"":"-"+type.toLowerCase());
   tasks.push({id,owner:p.id,type,counted:true});stations.set(id,{...p.position});
  }
- if(suite==="EXTENDED")for(const p of players.filter(p=>p.role==="SPY")){
+ for(const p of players.filter(p=>p.role==="SPY")){
   const id="fixture-spy-wire";tasks.push({id,owner:p.id,type:"WIRE",counted:false});stations.set(id,{...p.position});
  }
  return {tasks,stations};

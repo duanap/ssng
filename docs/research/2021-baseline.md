@@ -49,3 +49,7 @@ Rechecked the April 14 official release (S01) and April 16 explanation (S02), Ap
 ## Stage 17 evidence recheck
 
 Rechecked S01, S02, the April 16 Ali213 overview (602999_3), April 15 Downkr guide (41115_1) and the April 16 Xiaomi gameplay video listing (https://game.xiaomi.com/viewpoint/1182132099_1618506241565_3). Written sources repeat the task/room names but do not establish the missing interaction sequences or metric geometry. The video listing remains a lead; no frame-level video examination occurred. No original evidence gate changed.
+
+## Stage 19 room spy option
+
+S01 confirms a room-created spy mode independent of matching. The development fixture now accepts a separate spyMode boolean rather than tying the role to the auxiliary test suite. This is a supported capability, not proof of exact count/weights/timing or hidden identity UI. April sources again confirm the missing task names without exact interactions; no map measurement or evidence gate was promoted.

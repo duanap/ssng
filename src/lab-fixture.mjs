@@ -4,10 +4,12 @@ import {MatchSession,assignRoles} from './match-session.mjs';
 import {geometry} from './spatial.mjs';
 import {createLabTaskSuite,fixtureTasks} from './lab-task-suite.mjs';
 import {DEFAULT_EXILE_MODE,isExileMode} from '../public/exile-mode.js';
-export function createFixtureMatch(roster,now,{random=randomInt,suite='QUICK',exileMode=DEFAULT_EXILE_MODE}={}){
+export function createFixtureMatch(roster,now,{random=randomInt,suite='QUICK',exileMode=DEFAULT_EXILE_MODE,spyMode=suite==='EXTENDED'}={}){
+  if(typeof spyMode!=='boolean')throw Error('INVALID_SPY_MODE');
   if(!isExileMode(exileMode))throw Error('INVALID_EXILE_MODE');
   // Deliberately neutral test coordinate plane. NOT an underground-base map.
-  const n=roster.length,impostors=n>=7?2:1,extended=suite==='EXTENDED',spies=extended?1:0;
+  const n=roster.length,impostors=n>=7?2:1,extended=suite==='EXTENDED',spies=spyMode?1:0;
+  if(spyMode&&n<3)throw Error('LAB_SPY_MIN_PLAYERS');
   if(extended&&n<3)throw Error('LAB_EXTENDED_MIN_PLAYERS');
   const assigned=assignRoles({players:roster,counts:{SOLDIER:n-impostors-spies,IMPOSTOR:impostors,SPY:spies},order:["IMPOSTOR","SPY","SOLDIER"],weight:(r,p)=>r===p?3:1,random});
   const players=assigned.map((p,i)=>({...p,position:{x:2+i*.6,z:2}}));
@@ -29,8 +31,7 @@ export function createFixtureMatch(roster,now,{random=randomInt,suite='QUICK',ex
     interaction:{...(extended?{pistolPickupRange:2,pistolFireRange:5}:{}),eliminateRange:1.5,reportRange:2,taskRange:1.5,hallRange:2,defuseRange:1.5,visibleDistance:r=>r.sabotage.smokeMs&&r.self.role==="SOLDIER"?2:12,speedMultiplier:r=>r.sabotage.smokeMs&&(r.self.role==="IMPOSTOR"||r.self.promoted)?1.25:1},
     tasks,definitions:profile.definitions,
     stations:{hall:{x:2,z:2},...(extended?{pistol:{x:2.6,z:2}}:{}),tasks:stations,bombs:new Map([["fixture-east",{x:5,z:2}],["fixture-west",{x:2,z:2}]])},
-    roundPolicy:{...(extended?{
-      spy:{promotionCooldownMs:1000},
+    roundPolicy:{...(spyMode?{spy:{promotionCooldownMs:1000}}:{}),...(extended?{
       pistol:{unlock:p=>p.completed>=1,canPickup:()=>true,canFire:()=>true,allowFriendly:true},
       inspection:{grantOn:"DISCOVER",canGrant:a=>a.alive&&a.role==="SOLDIER",canInspect:(a,b,c)=>a.role==="SOLDIER"&&c.phase==="MEETING",reveal:b=>b.role==="SOLDIER"?"SOLDIER":"IMPOSTOR",expireOnMeetingEnd:true}
     }:{}),actionMs:480000,initialCooldownMs:0,eliminateCooldownMs:60000,taskTtlMs:45000,canEliminate:()=>true,canMeet:()=>true,canTask:p=>p.alive,speakerOrder:ids=>ids,resolveOutcome:c=>c[0],clearBodiesOnMeeting:true,revealExile:exileMode==='OPEN',timeoutWinner:"IMPOSTOR",

@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {createApp} from '../src/server.mjs';
 import {StreamParser,chooseState} from '../public/stream.js';
+import {lastLabEndMessage} from '../public/lab-summary.js';
 
 // Actual HTTP subscription replacement. The client token stays valid;
 // replacement is not a server-side per-device access revocation.
@@ -36,12 +37,12 @@ async function clientFixture(){
  const get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
  const state={code:'ABC123',version:1,host:'a',self:{id:'a',preference:'ANY'},players:[{id:'a',name:'A',ready:false,connected:true}],lab:{active:false}};
  const encoder=new TextEncoder();let chunks=[encoder.encode(JSON.stringify({type:'state',state})+'\n'),encoder.encode('{"type":"error","code":"TRANSPORT_REPLACED"}\n')];
- const ctx=vm.createContext({StreamParser,chooseState,URL,AbortController,AbortSignal,Promise,testState:state,document:{hidden:false,getElementById:get,createElement:node,addEventListener(){}},window:{addEventListener(){}},location:{href:'http://localhost/',origin:'http://localhost'},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},setInterval:()=>1,clearInterval(){},setTimeout:fn=>timers.push(fn),fetch:async path=>{
+ const ctx=vm.createContext({lastLabEndMessage,StreamParser,chooseState,URL,AbortController,AbortSignal,Promise,testState:state,document:{hidden:false,getElementById:get,createElement:node,addEventListener(){}},window:{addEventListener(){}},location:{href:'http://localhost/',origin:'http://localhost'},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},setInterval:()=>1,clearInterval(){},setTimeout:fn=>timers.push(fn),fetch:async path=>{
   requests.push(path);
   if(path==='/api/stream')return {ok:true,headers:{get:()=> 'application/x-ndjson'},body:{getReader:()=>({read:async()=>chunks.length?{done:false,value:chunks.shift()}:{done:true}})}};
   return {ok:true,json:async()=>path==='/api/state'?state:{ok:true}};
  }});
- vm.runInContext(source.replace(/^import [^\n]+\n/,'')+'\n',ctx);
+ vm.runInContext(source.replace(/^import [^\n]+\n/gm,'')+'\n',ctx);
  await vm.runInContext('queue',ctx);
  vm.runInContext("token='test-session';accept(testState);",ctx);
  return {ctx,get,requests,timers,run:code=>vm.runInContext(code,ctx)};

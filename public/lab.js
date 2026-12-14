@@ -3,6 +3,7 @@ import {SnapshotBuffer,InputState,joystickVector} from './lab-client.js';
 import {LocalPrediction} from './prediction.js';
 import {voicePolicyForFrame} from './voice-policy.js';
 import {LabPageFence,matchesLabFrame,freshLabFrame,currentVote} from './lab-lifecycle.js';
+import {lastLabEndMessage} from './lab-summary.js';
 import {exileNotice,exileModeName} from './exile-mode.js';
 import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
 import {auxiliaryControls,monitorSnapshot,monitorVisible} from './aux-controls.js';
@@ -19,7 +20,7 @@ const roleName={SOLDIER:'特种兵',IMPOSTOR:'内鬼',SPY:'双面间谍'};
 const phaseName={ACTION:'行动',MEETING:'会议',ENDED:'已结束'};
 const colors={red:'红色',green:'绿色',blue:'蓝色'};
 const outcomeName={SOLDIER_TASKS:'完成任务',ALL_IMPOSTORS_OUT:'内鬼全部出局',ALL_SOLDIERS_OUT:'特种兵全部出局',ACTION_TIMEOUT:'行动超时',BOMB_TIMEOUT:'紧急任务超时'};
-const errors={LAB_NOT_READY:'请先返回房间，让所有人准备',LAB_GENERATION:'测试局已改变',SESSION_EXPIRED:'会话已过期，请返回房间',LAB_NOT_STARTED:'尚未开局',TASK_FORBIDDEN:'请靠近任务或关闭当前任务',MEETING_FORBIDDEN:'当前不可召开会议',ELIMINATION_FORBIDDEN:'距离、身份或冷却条件未满足',DEFUSE_FORBIDDEN:'请靠近紧急任务点',COMMUNICATION_FORBIDDEN:'当前无发言权限',TEXT_RATE:'发言太快',TASK_RATE:'操作太快',INPUT_RATE:'输入频率过高',VOTE_WINDOW:'投票轮次已变化，请重新选择',TASK_SESSION:'任务会话已变化，请重新打开'};
+const errors={LAB_NOT_READY:'请先返回房间，让所有人准备',LAB_RUNTIME_FAILURE:'对局发生异常，已安全结束',LAB_SPY_MIN_PLAYERS:'双面间谍工程模式至少需要三人',INVALID_SPY_MODE:'双面间谍设置无效',LAB_GENERATION:'测试局已改变',SESSION_EXPIRED:'会话已过期，请返回房间',LAB_NOT_STARTED:'尚未开局',TASK_FORBIDDEN:'请靠近任务或关闭当前任务',MEETING_FORBIDDEN:'当前不可召开会议',ELIMINATION_FORBIDDEN:'距离、身份或冷却条件未满足',DEFUSE_FORBIDDEN:'请靠近紧急任务点',COMMUNICATION_FORBIDDEN:'当前无发言权限',TEXT_RATE:'发言太快',TASK_RATE:'操作太快',INPUT_RATE:'输入频率过高',VOTE_WINDOW:'投票轮次已变化，请重新选择',TASK_SESSION:'任务会话已变化，请重新打开'};
 function notice(s=''){$('message').textContent=s;}
 function status(s){$('connection').textContent=s;}
 function name(id){return lobby?.players.find(p=>p.id===id)?.name??String(id??'').slice(0,6);}
@@ -131,7 +132,7 @@ async function control(type){
   const ticket=fence.ticket();commandBusy=true;render();
   try{
     const body={type};
-    if(type==='LAB_START'){body.generation=lobby.lab.generation;body.suite=$('lab-suite').value;body.exileMode=$('exile-mode').value;}
+    if(type==='LAB_START'){body.generation=lobby.lab.generation;body.suite=$('lab-suite').value;body.exileMode=$('exile-mode').value;const spy=$('spy-mode').value;if(spy==='ON'||spy==='OFF')body.spyMode=spy==='ON';}
     if(type==='LAB_RESET')body.generation=snapshots.latest?.generation??lobby.lab.generation;
     const result=await api('lab/command',body);
     if(!pageCurrent(ticket))return;
@@ -332,16 +333,18 @@ function render(){
   $('waiting').hidden=active;$('game').hidden=!active;$('game').inert=!live;
   $('refresh').disabled=blocked;$('mobile-hud-open').disabled=!live||hudOpening;
   $('room-title').textContent=lobby?'房间 '+lobby.code:'未连接房间';
+  const reason=lastLabEndMessage(lobby?.lab);
+  $('last-lab-end').hidden=!reason;$('last-lab-end').textContent=reason??'';
   $('room-detail').textContent=lobby?lobby.players.map(p=>p.name+' '+(p.ready?'已准备':'未准备')+(p.connected?'':' · 离线')).join(' / '):'请先创建或加入房间';
   $('start').disabled=blocked||commandBusy||!lobby||lobby.lab.active||lobby.host!==lobby.self.id||lobby.players.length<2||!lobby.players.every(p=>p.ready&&p.connected);
-  if($('lab-suite').value==='EXTENDED'&&lobby?.players.length<3)$('start').disabled=true;
+  if(($('lab-suite').value==='EXTENDED'||$('spy-mode').value==='ON')&&lobby?.players.length<3)$('start').disabled=true;
   $('lab-suite').disabled=blocked||commandBusy||!lobby||lobby.host!==lobby.self.id||!!lobby.lab.active;
-  $('exile-mode').disabled=$('lab-suite').disabled;
+  $('exile-mode').disabled=$('lab-suite').disabled;$('spy-mode').disabled=$('lab-suite').disabled;
   syncVoice();if(!active)return;
   const {round:r,spatial,nearby,navigation,communication:c,bodies}=f.state,a=auxiliaryControls(f),actionPhase=r.phase==='ACTION'&&r.self.alive&&!a.inside;
   const sample=snapshots.sample(performance.now());
   $('identity').textContent=(roleName[r.self.role]??r.self.role)+(r.self.promoted?' · 已晋升':'')+(r.self.alive?' · 存活':' · 已淘汰');
-  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'全任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速')+' · '+exileModeName(f.exileMode);$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
+  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'全任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速')+' · '+exileModeName(f.exileMode)+(f.spyMode?' · 双面间谍':'');$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
   const exile=connected&&performance.now()-lastFrameAt<1200&&r.phase!=='MEETING'?exileNotice(f.exileMode,r.lastExile,lobby.players):null;
   $('exile-result').hidden=!exile;$('exile-result').textContent=exile??'';
   $('reset').hidden=lobby.host!==lobby.self.id;$('reset').disabled=commandBusy||!live;
@@ -431,6 +434,7 @@ $('voice-toggle').addEventListener('click',()=>void toggleVoice());
 $('voice-mic').addEventListener('click',()=>void startVoiceMic());
 $('lab-suite').addEventListener('change',render);
 $('exile-mode').addEventListener('change',render);
+$('spy-mode').addEventListener('change',render);
 $('start').addEventListener('click',()=>void control('LAB_START'));
 $('reset').addEventListener('click',()=>void control('LAB_RESET'));
 $('refresh').addEventListener('click',()=>void fetchLobby());

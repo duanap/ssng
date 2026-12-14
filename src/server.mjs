@@ -8,7 +8,8 @@ import { RoomStreams } from './room-stream.mjs';
 import { createFixtureMatch } from './lab-fixture.mjs';
 import {LabStreams} from './lab-stream.mjs';
 import {SocketSessions} from './socket-sessions.mjs';
-const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/stream.js',['stream.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
+import {monotonicNow} from './clock.mjs';
+const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/stream.js',['stream.js','text/javascript; charset=utf-8']],['/lab-summary.js',['lab-summary.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
 const labAssets=new Map([['/lab',['lab.html','text/html; charset=utf-8']],['/lab.js',['lab.js','text/javascript; charset=utf-8']],['/lab-client.js',['lab-client.js','text/javascript; charset=utf-8']],['/collision-core.js',['collision-core.js','text/javascript; charset=utf-8']],['/prediction.js',['prediction.js','text/javascript; charset=utf-8']],['/voice-policy.js',['voice-policy.js','text/javascript; charset=utf-8']],['/exile-mode.js',['exile-mode.js','text/javascript; charset=utf-8']],['/lab-lifecycle.js',['lab-lifecycle.js','text/javascript; charset=utf-8']],['/task-controls.js',['task-controls.js','text/javascript; charset=utf-8']],['/aux-controls.js',['aux-controls.js','text/javascript; charset=utf-8']],['/lab.css',['lab.css','text/css; charset=utf-8']],['/client-hud.css',['client-hud.css','text/css; charset=utf-8']],['/client-bundle.js',['client-bundle.js','text/javascript; charset=utf-8']]]);
 const isLocal=req=>['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/.test(req.headers.host??'')&&!req.headers.forwarded&&!req.headers['x-forwarded-for']&&!req.headers['x-forwarded-host'];
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
@@ -24,7 +25,7 @@ async function readJson(req,maxBytes=4096) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new RoomError('INVALID_JSON');
   return data;
 }
-export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, voiceHub=null, attachRealtime=null } = {}) {
+export function createApp({ rooms = new Rooms(), allowedOrigin, now = monotonicNow, voiceHub=null, attachRealtime=null } = {}) {
   // The optional media subsystem must fail closed without stopping gameplay.
   function disableVoice(){
     const hub=voiceHub;if(!hub)return false;

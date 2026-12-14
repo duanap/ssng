@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, createHash } from 'node:crypto';
 import { EVIDENCE, releaseGate } from './rules.mjs';
 import { DEFAULT_EXILE_MODE,isExileMode } from '../public/exile-mode.js';
+import {monotonicNow} from './clock.mjs';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PREFERENCES = new Set(['ANY', 'SOLDIER', 'IMPOSTOR']);
 const tokenHash = token => createHash('sha256').update(token).digest('hex');
@@ -16,7 +17,7 @@ function nameOf(value) {
 }
 export class Rooms {
   #rooms = new Map(); #sessions = new Map(); #now; #labFactory; #mediaObserver=null; #socketEnabled=false;
-  constructor({ now = Date.now, maxRooms = 100, offlineMs = 5000, hostTransferMs = 15000, graceMs = 90000, idleMs = 120000, labFactory = null } = {}) {
+  constructor({ now = monotonicNow, maxRooms = 100, offlineMs = 5000, hostTransferMs = 15000, graceMs = 90000, idleMs = 120000, labFactory = null } = {}) {
     requireThat(labFactory===null||typeof labFactory==='function','INVALID_LAB_FACTORY');this.#labFactory=labFactory;
     this.#now = now; this.maxRooms = maxRooms; this.offlineMs = offlineMs; this.hostTransferMs = hostTransferMs; this.graceMs = graceMs; this.idleMs = idleMs;
   }
@@ -39,7 +40,7 @@ export class Rooms {
   labMediaContext(token){
     requireThat(this.labEnabled&&this.#mediaObserver,'NOT_FOUND',404);
     const {room,player}=this.#auth(token);requireThat(room.match,'LAB_NOT_STARTED',409);
-    try{this.#syncLabConnections(room);room.match.tick(this.#now());const p=room.match.mediaPolicy?.();requireThat(p,'MEDIA_UNAVAILABLE',409);return {room:room.code,actor:player.id,generation:room.generation,epoch:p.epoch};}
+    try{requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);this.#tickMatch(room,this.#now());const p=room.match.mediaPolicy?.();requireThat(p,'MEDIA_UNAVAILABLE',409);return {room:room.code,actor:player.id,generation:room.generation,epoch:p.epoch};}
     finally{this.#notifyMedia();}
   }
   #newCode() {
@@ -62,7 +63,7 @@ export class Rooms {
   create(name) {
     name = nameOf(name); this.sweep();
     requireThat(this.#rooms.size < this.maxRooms, 'CAPACITY', 503);
-    const room = {code: this.#newCode(), host: null, players: new Map(), version: 0, lastActive: this.#now(),match:null,suite:null,exileMode:null,generation:0,revision:0,receipts:new Map()};
+    const room = {code: this.#newCode(), host: null, players: new Map(), version: 0, lastActive: this.#now(),match:null,suite:null,exileMode:null,spyMode:null,lastLabEnd:null,generation:0,revision:0,receipts:new Map()};
     this.#rooms.set(room.code, room);
     return this.#add(room, name);
   }
@@ -89,7 +90,7 @@ export class Rooms {
     return { code: room.code, version: room.version, phase: 'LOBBY', host: room.host,
       self: {id: player.id, preference: player.preference},
       players: [...room.players.values()].map(p => ({id:p.id, name:p.name, ready:p.ready, connected:p.connected})),
-      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation,voice:!!this.#mediaObserver,realtime:this.#socketEnabled,suite:room.suite,exileMode:room.exileMode}}:{}) };
+      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation,voice:!!this.#mediaObserver,realtime:this.#socketEnabled,suite:room.suite,exileMode:room.exileMode,spyMode:room.spyMode,lastEnd:room.lastLabEnd?{...room.lastLabEnd}:null}}:{}) };
   }
   state(token) { const {room, player} = this.#auth(token); return this.#view(room, player); }
   command(token, command){try{return this.#command(token,command);}finally{this.#notifyMedia();}}
@@ -116,29 +117,39 @@ export class Rooms {
     }
     return this.#view(room, player);
   }
-  #resetLab(room){
+   #resetLab(room,reason){
     if(!room.match)return;
-    room.match=null;room.suite=null;room.exileMode=null;room.generation++;room.receipts.clear();
+    room.lastLabEnd={generation:room.generation,reason};
+    room.match=null;room.suite=null;room.exileMode=null;room.spyMode=null;room.generation++;room.receipts.clear();
     for(const p of room.players.values())delete p.lastInputAt;
     for(const p of room.players.values())p.ready=false;
     room.version++;
   }
-  #syncLabConnections(room){room.match?.setConnected?.([...room.players.values()].filter(p=>p.connected).map(p=>p.id));}
-  #labView(room,player,ack=null,state=room.match.view(player.id)){
-    return {generation:room.generation,suite:room.suite,exileMode:room.exileMode,revision:++room.revision,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state};
+  #runtimeFailure(room){this.#resetLab(room,'RUNTIME_FAILURE');return new RoomError('LAB_RUNTIME_FAILURE',503);}
+  #syncLabConnections(room){
+    try{room.match?.setConnected?.([...room.players.values()].filter(p=>p.connected).map(p=>p.id));return true;}
+    catch{this.#runtimeFailure(room);return false;}
+  }
+  #tickMatch(room,now){try{room.match.tick(now);}catch{throw this.#runtimeFailure(room);}}
+  #readProjection(room,player){
+    try{const state=room.match.view(player.id);if(state?.round?.self?.id!==player.id||state?.spatial?.self?.id!==player.id)throw Error('WRONG_SEAT');return state;}
+    catch{throw this.#runtimeFailure(room);}
+  }
+  #labView(room,player,ack=null,state=this.#readProjection(room,player)){
+    return {generation:room.generation,suite:room.suite,exileMode:room.exileMode,spyMode:room.spyMode,revision:++room.revision,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state};
   }
   labState(token){try{return this.#labState(token);}finally{this.#notifyMedia();}}
   #labState(token){
     requireThat(this.labEnabled,'NOT_FOUND',404);
     const {room,player}=this.#auth(token);
     requireThat(room.match,'LAB_NOT_STARTED',409);
-    this.#syncLabConnections(room);room.match.tick(this.#now());return this.#labView(room,player);
+    requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);this.#tickMatch(room,this.#now());return this.#labView(room,player);
   }
   tickLabs(){try{return this.#tickLabs();}finally{this.#notifyMedia();}}
   #tickLabs(){
     const now=this.#now();
     for(const room of this.#rooms.values())if(room.match){
-      try{room.match.tick(now);}catch{this.#resetLab(room);}
+      try{this.#tickMatch(room,now);}catch{/* affected match already ended */}
     }
   }
   labFrame(token,generation){
@@ -147,7 +158,7 @@ export class Rooms {
     requireThat(session,'SESSION_EXPIRED',401);
     const {room,player}=session;
     requireThat(room.match&&room.generation===generation,'LAB_GENERATION',409);
-    if(!player.connected){player.connected=true;room.version++;this.#syncLabConnections(room);this.#notifyMedia();}
+    if(!player.connected){player.connected=true;room.version++;requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);this.#notifyMedia();}
     player.seen=room.lastActive=this.#now();
     return this.#labView(room,player);
   }
@@ -158,14 +169,14 @@ export class Rooms {
     requireThat(room.match&&body?.generation===room.generation,'LAB_GENERATION',409);
     requireThat(Number.isSafeInteger(body.seq)&&body.seq>=0&&[body.x,body.z,body.yaw].every(Number.isFinite),'INVALID_MOVEMENT');
     requireThat(now-(player.lastInputAt??-Infinity)>=30,'INPUT_RATE',429);
-    player.lastInputAt=now;this.#syncLabConnections(room);
+    player.lastInputAt=now;requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);
     try{
       room.match.command(player.id,{type:'MOVE',seq:body.seq,x:body.x,z:body.z,yaw:body.yaw},now);
     }catch(err){
       if(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message))throw new RoomError(err.message,409);
       throw err;
     }
-    return {generation:room.generation,ackSeq:room.match.view(player.id).spatial.self.ackSeq};
+    return {generation:room.generation,ackSeq:this.#readProjection(room,player).spatial.self.ackSeq};
   }
   labCommand(token,command){try{return this.#labCommand(token,command);}finally{this.#notifyMedia();}}
   #labCommand(token,command){
@@ -183,7 +194,10 @@ export class Rooms {
       requireThat(suite!=='EXTENDED'||roster.length>=3,'LAB_EXTENDED_MIN_PLAYERS',409);
       const exileMode=command.exileMode===undefined?DEFAULT_EXILE_MODE:command.exileMode;
       requireThat(isExileMode(exileMode),'INVALID_EXILE_MODE');
-      const match=this.#labFactory(roster,this.#now(),{suite,exileMode});
+      const spyMode=command.spyMode===undefined?suite==='EXTENDED':command.spyMode;
+      requireThat(typeof spyMode==='boolean','INVALID_SPY_MODE');
+      requireThat(!spyMode||roster.length>=3,'LAB_SPY_MIN_PLAYERS',409);
+      const match=this.#labFactory(roster,this.#now(),{suite,exileMode,spyMode});
       requireThat(match&&['view','tick','command'].every(k=>typeof match[k]==='function'),'INVALID_LAB_MATCH',500);
       // Validate all initial private projections before publishing the match.
       // A bad factory/view must not leave a partially opened generation.
@@ -193,22 +207,22 @@ export class Rooms {
         requireThat(state?.round?.self?.id===p.id&&state?.spatial?.self?.id===p.id,'INVALID_LAB_MATCH',500);
         projections.set(p.id,state);
       }
-      room.match=match;room.suite=suite;room.exileMode=exileMode;room.generation++;room.receipts.clear();room.version++;
+      room.match=match;room.suite=suite;room.exileMode=exileMode;room.spyMode=spyMode;room.lastLabEnd=null;room.generation++;room.receipts.clear();room.version++;
       return this.#labView(room,player,null,projections.get(player.id));
     }
     if(command.type==='LAB_RESET'){
       requireThat(room.host===player.id,'HOST_ONLY',403);
       requireThat(room.match&&command.generation===room.generation,'LAB_GENERATION',409);
-      this.#resetLab(room);return {reset:true,generation:room.generation};
+      this.#resetLab(room,'HOST_RESET');return {reset:true,generation:room.generation};
     }
     requireThat(command.type==='LAB_ACTION','INVALID_COMMAND');
     requireThat(room.match&&command.generation===room.generation,'LAB_GENERATION',409);
     requireThat(Number.isSafeInteger(command.seq)&&command.seq>0&&command.message&&typeof command.message==='object'&&!Array.isArray(command.message),'INVALID_LAB_COMMAND');
-    this.#syncLabConnections(room);
+    requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);
     const key=JSON.stringify(command.message),prior=room.receipts.get(player.id);
     if(prior&&command.seq===prior.seq){
       requireThat(key===prior.key,'LAB_SEQUENCE_CONFLICT',409);
-      room.match.tick(this.#now());return this.#labView(room,player,structuredClone(prior.ack));
+      this.#tickMatch(room,this.#now());return this.#labView(room,player,structuredClone(prior.ack));
     }
     requireThat(command.seq===(prior?.seq??0)+1,'LAB_SEQUENCE',409);
     requireThat(command.message.type!=='MOVE','USE_INPUT_CHANNEL',409);
@@ -218,8 +232,8 @@ export class Rooms {
     room.receipts.set(player.id,{seq:command.seq,key,ack:structuredClone(result.ack)});
     return this.#labView(room,player,result.ack);
   }
-  #remove(room, player) {
-    this.#resetLab(room);
+   #remove(room, player, reason='PLAYER_LEFT') {
+    this.#resetLab(room,reason);
     room.players.delete(player.id); this.#sessions.delete(player.hash); room.version++;
     if (!room.players.size) this.#rooms.delete(room.code);
   }
@@ -235,11 +249,11 @@ export class Rooms {
     const now = this.#now();
     for (const room of this.#rooms.values()) {
       for (const p of room.players.values()) {
-        if (now - p.seen >= this.graceMs) { this.#remove(room, p); continue; }
+        if (now - p.seen >= this.graceMs) { this.#remove(room, p,'PLAYER_EXPIRED'); continue; }
         if (p.connected && now - p.seen >= this.offlineMs) {p.connected = false; room.version++;}
       }
       if (!room.players.size) continue;
-      if (now - room.lastActive >= this.idleMs) {for (const p of room.players.values()) this.#remove(room, p); continue;}
+      if (now - room.lastActive >= this.idleMs) {for (const p of room.players.values()) this.#remove(room, p,'ROOM_IDLE'); continue;}
       this.#transfer(room);this.#syncLabConnections(room);
     }
   }

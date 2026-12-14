@@ -108,3 +108,7 @@ LAB_START 可传 exileMode: OPEN 或 HIDDEN；仅房主，开局成功后本代�
 - LAB_ACTION.message: {type:'VOTE',target,voteDeadline}，必须为当前投票阶段且 voteDeadline 等于当前 meeting.deadline；错轮返回 VOTE_WINDOW，非投票阶段返回 VOTE_FORBIDDEN。
 - LAB_ACTION.message: {type:'CANCEL_TASK',sessionId}，必须匹配当前本人 activeTask 或 activeDefuse；错会话返回 TASK_SESSION。上述动作拒绝不消耗外层 seq；合法的完全相同已接受请求仍按既有回执重放规则处理。
 - 该工程版本要求前后端同时升级，不接受旧字段缺失的调用。大厅 voice/socket 可用性改变时更新 version。语音关闭后未完成的旧信令拒绝，后续语音请求返回不可用，其他房间通信继续。
+
+## Stage 19 工程模式与结束反馈
+
+LAB_START 新增可选 boolean spyMode，省略为 EXTENDED=true 或其他 suite=false。任意开启间谍的工程局至少3人，EXTENDED 仍至少3人。大厅 lab.spyMode 与逐玩家对局帧 spyMode 同步，重置为 null。lab.lastEnd 保存上一代次及中性原因（HOST_RESET/PLAYER_LEFT/PLAYER_EXPIRED/ROOM_IDLE/RUNTIME_FAILURE），新局清空，不含任何玩家ID和私有结果。逐次投影身份核对失败返回 LAB_RUNTIME_FAILURE 503 并中止该工程局。正式 START 门禁不变。

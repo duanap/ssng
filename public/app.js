@@ -1,4 +1,5 @@
 import {StreamParser,chooseState} from './stream.js';
+import {lastLabEndMessage} from './lab-summary.js';
 const $=id=>document.getElementById(id);
 let token=sessionStorage.getItem('ssng-session'),state=null,pending=0,queue=Promise.resolve(),stream=null,healthy=false,replaced=false;
 const errors={INVALID_NAME:'\u6635\u79f0\u5e94\u4e3a 1-16 \u4e2a\u5b57\u7b26',INVALID_CODE:'\u8bf7\u8f93\u5165 6 \u4f4d\u623f\u95f4\u7801',ROOM_FULL:'\u623f\u95f4\u5df2\u6ee1',ROOM_NOT_FOUND:'\u672a\u627e\u5230\u623f\u95f4',SESSION_EXPIRED:'\u4f1a\u8bdd\u5df2\u8fc7\u671f\uff0c\u8bf7\u91cd\u65b0\u52a0\u5165',REPLICA_NOT_VERIFIED:'\u539f\u7248\u5730\u56fe\u53ca\u89c4\u5219\u5c1a\u672a\u51bb\u7ed3',RATE_LIMIT:'\u64cd\u4f5c\u8fc7\u4e8e\u9891\u7e41',UNAUTHORIZED:'\u4f1a\u8bdd\u65e0\u6548',CAPACITY:'\u623f\u95f4\u5bb9\u91cf\u5df2\u6ee1'};
@@ -18,6 +19,8 @@ async function api(path,body){
 }
 function render(){
   $('entry').hidden=!!state;$('lobby').hidden=!state;$('lab-link').hidden=replaced||!state?.lab;if(!state)return;
+  const end=lastLabEndMessage(state.lab);$('lab-room-status').hidden=!end;$('lab-room-status').textContent=end;
+  $('lab-link').textContent=state.lab?.active?'返回当前工程对局':'本机联机测试';
   $('room-code').textContent=state.code;$('count').textContent=state.players.length+'/10 \u4eba';const seats=[];
   for(let i=0;i<10;i++){
     const p=state.players[i],el=document.createElement('div');el.className='seat'+(p?'':' empty');

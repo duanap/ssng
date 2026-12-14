@@ -9,7 +9,8 @@ import {exileNotice,exileModeName} from '../public/exile-mode.js';
 import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from '../public/task-controls.js';
 import {auxiliaryControls,monitorSnapshot,monitorVisible} from '../public/aux-controls.js';
 import {LabPageFence,matchesLabFrame,freshLabFrame,currentVote} from '../public/lab-lifecycle.js';
-const deps={StreamParser,SnapshotBuffer,InputState,joystickVector,geometry,movementDelta,LocalPrediction,voicePolicyForFrame,exileNotice,exileModeName,taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter,auxiliaryControls,monitorSnapshot,monitorVisible,LabPageFence,matchesLabFrame,freshLabFrame,currentVote};
+import {lastLabEndMessage} from '../public/lab-summary.js';
+const deps={lastLabEndMessage,StreamParser,SnapshotBuffer,InputState,joystickVector,geometry,movementDelta,LocalPrediction,voicePolicyForFrame,exileNotice,exileModeName,taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter,auxiliaryControls,monitorSnapshot,monitorVisible,LabPageFence,matchesLabFrame,freshLabFrame,currentVote};
 const source=await readFile(new URL('../public/lab.js',import.meta.url),'utf8');
 function eq(a,b){if(JSON.stringify(a)!==JSON.stringify(b))throw Error("expected "+JSON.stringify(b)+" got "+JSON.stringify(a));}
 function ok(v,msg="assertion failed"){if(!v)throw Error(msg);}
