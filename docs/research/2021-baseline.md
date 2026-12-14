@@ -31,3 +31,7 @@ The actual footage could not be viewed frame-by-frame in this environment. These
 ## Stage 7 task evidence check
 
 Rechecked the April 14 update notice (S01), April 16 contemporary descriptions (S02/S05), and April 12 pre-release task guide (https://www.biubiu001.com/hpjy/30238.html). The first two confirm names and room count but not the three remaining task interactions; the pre-release guide cannot establish the final eight-room geometry or exact mechanics. No original medicine/archive/lab task rules or map measurements are promoted. Stage 7 adds an explicitly synthetic interaction profile for the six previously developed task adapters; G1–G5 and unresolved R items remain unchanged.
+
+## Stage 11: archive interaction evidence
+
+- S24: [2021-04-28 player guide: archive unlock](https://jingyan.baidu.com/article/5bbb5a1b2caa0552eaa1792c.html). Text identifies four switches moved to the middle and mentions a cabinet in the power room. This is a contemporaneous single-source interaction lead, not measured geometry; exact client build, tolerances, lock reset behavior and visual presentation remain unconfirmed. Implemented an explicitly synthetic numeric-slider adapter in the engineering lab only. Medicine and lab restart remain name-only. G1–G5 unchanged.

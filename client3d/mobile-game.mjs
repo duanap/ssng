@@ -44,7 +44,7 @@ export const MobileGame=defineComponent({
   onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',hide);stop();});
   function renderScene(){
    const scene=props.scene,live=read();
-   if(!sceneBindingMatches(live.frame,scene)||sceneError.value)return h('div',{class:'sg-scene-placeholder'},[h('strong',sceneError.value?'场景不可用':'场景尚未审核'),h('small','仅显示联机 HUD，不加载替代地图'),live.frame?h('small','工程坐标 '+live.frame.state.spatial.self.position.x.toFixed(2)+' / '+live.frame.state.spatial.self.position.z.toFixed(2)+' · 可见 '+live.frame.state.spatial.others.length+' 人'):null]);
+   if(!sceneBindingMatches(live.frame,scene)||sceneError.value)return h('div',{class:'sg-scene-placeholder'},[h('strong',sceneError.value?'场景不可用':'场景尚未审核'),h('small','仅显示联机 HUD，不加载替代地图'),live.frame?h('small','服务端坐标 '+live.frame.state.spatial.self.position.x.toFixed(2)+' / '+live.frame.state.spatial.self.position.z.toFixed(2)+' · 可见 '+live.frame.state.spatial.others.length+' 人'):null,live.frame?.state.prediction&&live.sample?h('small','本地显示 '+live.sample.self.position.x.toFixed(2)+' / '+live.sample.self.position.z.toFixed(2)):null]);
    return h(GameScene,{key:live.frame.generation+':'+scene.review.mapId,manifestBytes:scene.manifestBytes,glbBytes:scene.glbBytes,review:scene.review,actorFactory:scene.actorFactory,getFrame:()=>{const x=read();return sceneFrame(x.frame,x.sample,x.context,scene,pitch.value);},onError:e=>{sceneError.value=e.message;}});
   }
   return ()=>{

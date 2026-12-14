@@ -22,7 +22,7 @@ export function createFixtureMatch(roster,now,{random=randomInt,suite='QUICK'}={
     const max=Math.max(...counts.values()),top=ids.filter(id=>counts.get(id)===max);
     return max>ids.length/2&&top.length===1?top[0]:null;
   };
-  return new MatchSession({...advanced,label:"ENGINEERING_FIXTURE",productionAllowed:false,players,communication:{liveAction:false,deadChannel:true,maxText:180,minGapMs:500,historyLimit:40},geometry:geometry({bounds:{minX:0,maxX:20,minZ:0,maxZ:20},walls:[{minX:10,maxX:10.4,minZ:0,maxZ:10}],radius:.2}),now,
+  return new MatchSession({...advanced,label:"ENGINEERING_FIXTURE",productionAllowed:false,prediction:true,players,communication:{liveAction:false,deadChannel:true,maxText:180,minGapMs:500,historyLimit:40},geometry:geometry({bounds:{minX:0,maxX:20,minZ:0,maxZ:20},walls:[{minX:10,maxX:10.4,minZ:0,maxZ:10}],radius:.2}),now,
     spatialPolicy:{speed:4,inputTtlMs:250,maxCatchupMs:100,maxDistance:12},
     interaction:{...(extended?{pistolPickupRange:2,pistolFireRange:5}:{}),eliminateRange:1.5,reportRange:2,taskRange:1.5,hallRange:2,defuseRange:1.5,visibleDistance:r=>r.sabotage.smokeMs&&r.self.role==="SOLDIER"?2:12,speedMultiplier:r=>r.sabotage.smokeMs&&(r.self.role==="IMPOSTOR"||r.self.promoted)?1.25:1},
     tasks,definitions:profile.definitions,

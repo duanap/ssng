@@ -21,11 +21,12 @@ export function assignRoles({players,counts,order,weight,random}){
   return players.map(p=>({id:p.id,role:assigned.get(p.id)}));
 }
 export class MatchSession {
-  #world;#round;#ids;#stations;#policy;#bodies=new Map();#now;#phase;#passages=null;#monitor=null;#communication=null;#connected;
-  constructor({label,productionAllowed,players,geometry:map,spatialPolicy,roundPolicy,interaction,tasks,definitions,stations,now,passages,monitor,communication}){
+  #world;#round;#ids;#stations;#policy;#bodies=new Map();#now;#phase;#passages=null;#monitor=null;#communication=null;#connected;#prediction=false;
+  constructor({label,productionAllowed,players,geometry:map,spatialPolicy,roundPolicy,interaction,tasks,definitions,stations,now,passages,monitor,communication,prediction=false}){
     ensure(label==="ENGINEERING_FIXTURE"&&productionAllowed===false,"REPLICA_NOT_VERIFIED");
     ensure(interaction&&["eliminateRange","reportRange","taskRange","hallRange","defuseRange"].every(k=>Number.isFinite(interaction[k])&&interaction[k]>0)&&typeof interaction.visibleDistance==="function"&&typeof interaction.speedMultiplier==="function","INVALID_INTERACTION");
     ensure(stations&&stations.tasks instanceof Map&&stations.bombs instanceof Map&&map.validPoint(stations.hall)&&tasks.every(t=>stations.tasks.has(t.id))&&[...stations.tasks.values(),...stations.bombs.values()].every(p=>map.validPoint(p)),"INVALID_STATIONS");
+    ensure(typeof prediction==='boolean','INVALID_PREDICTION_MODE');this.#prediction=prediction;
     this.#ids=players.map(p=>p.id);this.#now=now;this.#phase="ACTION";this.#policy={...interaction,clearBodiesOnMeeting:roundPolicy.clearBodiesOnMeeting};
     this.#stations={hall:{...stations.hall},tasks:new Map([...stations.tasks].map(([id,p])=>[id,{...p}])),bombs:new Map([...stations.bombs].map(([id,p])=>[id,{...p}]))};
     if(passages)this.#passages=new Passages({geometry:map,...passages});
@@ -158,6 +159,7 @@ export class MatchSession {
     const inside=!!this.#passages?.inside(actor),enemy=round.self.role==='IMPOSTOR'||round.self.promoted===true;
     const visibleBodies=inside?[]:bodies;
     const auxiliary=this.#auxiliaryView(actor,round,spatial,visibleBodies,inside);
-    return {round,spatial,auxiliary,navigation:round.phase==='ACTION'&&round.self.alive&&!inside?{hall:{...this.#stations.hall},tasks:round.tasks.filter(t=>!t.completed).map(t=>({id:t.id,position:{...this.#stations.tasks.get(t.id)}})),bombs:(round.sabotage?.bomb?.pending??[]).map(id=>({id,position:{...this.#stations.bombs.get(id)}}))}:null,nearby:round.phase==='ACTION'&&round.self.alive&&!this.#passages?.inside(actor)?{hall:this.#near(actor,this.#stations.hall,this.#policy.hallRange),tasks:round.tasks.filter(t=>!t.completed&&this.#near(actor,this.#stations.tasks.get(t.id),this.#policy.taskRange)).map(t=>t.id),bombs:(round.sabotage?.bomb?.pending??[]).filter(id=>this.#near(actor,this.#stations.bombs.get(id),this.#policy.defuseRange))}:null,bodies:visibleBodies,...(this.#passages&&enemy&&round.self.alive?{passage:this.#passages.view(actor,this.#now)}:{}),...(this.#communication?{communication:this.#communication.view(actor)}:{})};
+    const prediction=this.#prediction&&round.phase==='ACTION'&&round.self.alive&&!inside&&!round.activeTask&&!round.activeDefuse&&this.#connected.has(actor)?this.#world.prediction(actor,this.#policy.speedMultiplier(round)):null;
+    return {round,spatial,auxiliary,...(prediction?{prediction}:{}),navigation:round.phase==='ACTION'&&round.self.alive&&!inside?{hall:{...this.#stations.hall},tasks:round.tasks.filter(t=>!t.completed).map(t=>({id:t.id,position:{...this.#stations.tasks.get(t.id)}})),bombs:(round.sabotage?.bomb?.pending??[]).map(id=>({id,position:{...this.#stations.bombs.get(id)}}))}:null,nearby:round.phase==='ACTION'&&round.self.alive&&!this.#passages?.inside(actor)?{hall:this.#near(actor,this.#stations.hall,this.#policy.hallRange),tasks:round.tasks.filter(t=>!t.completed&&this.#near(actor,this.#stations.tasks.get(t.id),this.#policy.taskRange)).map(t=>t.id),bombs:(round.sabotage?.bomb?.pending??[]).filter(id=>this.#near(actor,this.#stations.bombs.get(id),this.#policy.defuseRange))}:null,bodies:visibleBodies,...(this.#passages&&enemy&&round.self.alive?{passage:this.#passages.view(actor,this.#now)}:{}),...(this.#communication?{communication:this.#communication.view(actor)}:{})};
   }
 }

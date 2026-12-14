@@ -1,5 +1,5 @@
 // Browser presentation only. The authoritative task state and clock remain on the server.
-const taskNames={"WIRE":"连接电线","PASSWORD":"破译密码","PIPE":"连接水管","BUG_SEARCH":"寻找窃听器","MOTOR":"维修电机","BOMB_DEFUSE":"拆除炸弹"};
+const taskNames={"WIRE":"连接电线","PASSWORD":"破译密码","PIPE":"连接水管","BUG_SEARCH":"寻找窃听器","MOTOR":"维修电机","ARCHIVE":"档案解锁","BOMB_DEFUSE":"拆除炸弹"};
 export function taskName(type){return taskNames[type]??"未知任务";}
 
 export function activeChallenge(round){
@@ -14,7 +14,7 @@ export function activeChallenge(round){
 export function taskCommand(round,sessionId,seq,act){
  const active=activeChallenge(round);
  if(!active||active.session.sessionId!==sessionId||active.session.seq!==seq||!act||typeof act!=="object")return null;
- const allowed={WIRE:["CONNECT","DISCONNECT"],PASSWORD:["DIGIT","CLEAR","CONFIRM"],PIPE:["ROTATE"],BUG_SEARCH:["SEARCH"],MOTOR:["STOP"],BOMB_DEFUSE:["TAP","UPDATE"]};
+ const allowed={WIRE:["CONNECT","DISCONNECT"],PASSWORD:["DIGIT","CLEAR","CONFIRM"],PIPE:["ROTATE"],BUG_SEARCH:["SEARCH"],MOTOR:["STOP"],ARCHIVE:["SLIDE"],BOMB_DEFUSE:["TAP","UPDATE"]};
  if(!allowed[active.type].includes(act.type))return null;
  return {type:active.type==="BOMB_DEFUSE"?"STEP_DEFUSE":"STEP_TASK",sessionId,seq:seq+1,action:{...act}};
 }

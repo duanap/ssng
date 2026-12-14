@@ -1,4 +1,4 @@
-// Dependency-free control and snapshot primitives for the loopback lab. No geometry prediction or final camera renderer.
+// Dependency-free control and bounded snapshot interpolation for the loopback lab.
 function ensure(ok,code){if(!ok)throw Error(code);}
 
 export function normalizeVector(x,z){
@@ -26,10 +26,12 @@ function validSnapshot(frame){
   return frame&&Number.isSafeInteger(frame.generation)&&frame.generation>0&&Number.isSafeInteger(frame.revision)&&frame.revision>0&&Number.isSafeInteger(frame.lastSequence)&&frame.lastSequence>=0&&s&&Number.isFinite(s.at)&&typeof s.self?.id==="string"&&Number.isSafeInteger(s.self.ackSeq)&&s.self.ackSeq>=-1&&[s.self,...(Array.isArray(s.others)?s.others:[])].every(p=>typeof p.id==="string"&&Number.isFinite(p.position?.x)&&Number.isFinite(p.position?.z)&&Number.isFinite(p.yaw))&&Array.isArray(s.others)&&new Set(s.others.map(p=>p.id)).size===s.others.length&&!s.others.some(p=>p.id===s.self.id)&&typeof frame.state.round?.phase==="string";
 }
 
+// Keep a bounded timeline rather than only the latest pair. Visibility
+// interruptions and teleports form hard interpolation boundaries.
 export class SnapshotBuffer{
-  #previous=null;#latest=null;#arrival=0;
+  #history=[];#latest=null;#arrival=0;
   get latest(){return this.#latest;}
-  reset(){this.#previous=null;this.#latest=null;this.#arrival=0;}
+  reset(){this.#history=[];this.#latest=null;this.#arrival=0;}
   push(frame,arrival){
     ensure(validSnapshot(frame)&&Number.isFinite(arrival),"INVALID_SNAPSHOT");
     const old=this.#latest;
@@ -37,21 +39,37 @@ export class SnapshotBuffer{
       if(old.state.spatial.self.id!==frame.state.spatial.self.id||frame.generation<old.generation||(frame.generation===old.generation&&frame.revision<=old.revision))return false;
       if(frame.generation===old.generation&&frame.state.spatial.at<old.state.spatial.at)return false;
     }
-    this.#previous=old&&old.generation===frame.generation&&old.state.round.phase===frame.state.round.phase&&old.state.spatial.at<frame.state.spatial.at?old:null;
+    if(!old||old.generation!==frame.generation||old.state.round.phase!==frame.state.round.phase||old.state.round.self?.alive!==frame.state.round.self?.alive||!!old.state.passage?.inside!==!!frame.state.passage?.inside)this.#history=[];
+    const b=frame.state.spatial;
+    // Retain same-time revisions too: an actor can disappear and reappear
+    // without the server clock advancing. Do not erase that visibility gap.
+    this.#history.push(b);this.#history=this.#history.filter(s=>b.at-s.at<=800).slice(-32);
     this.#latest=frame;this.#arrival=arrival;return true;
   }
   sample(now,delayMs=100){
     ensure(Number.isFinite(now)&&Number.isFinite(delayMs)&&delayMs>=0,"INVALID_SAMPLE");
     const frame=this.#latest;if(!frame)return null;
-    const b=frame.state.spatial,a=this.#previous?.state.spatial;
-    const copy=p=>({...p,position:{...p.position}});
-    if(!a||b.at<=a.at)return {self:copy(b.self),others:b.others.map(copy)};
+    const b=frame.state.spatial,history=this.#history;
+    const copy=p=>({id:p.id,position:{...p.position},yaw:p.yaw,...(Number.isSafeInteger(p.ackSeq)?{ackSeq:p.ackSeq}:{})});
     const target=b.at+Math.max(0,now-this.#arrival)-delayMs;
-    const t=Math.max(0,Math.min(1,(target-a.at)/(b.at-a.at)));
-    const old=new Map(a.others.map(p=>[p.id,p]));
-    const blend=(p,q)=>q?{...p,position:{x:q.position.x+(p.position.x-q.position.x)*t,z:q.position.z+(p.position.z-q.position.z)*t},yaw:lerpYaw(q.yaw,p.yaw,t)}:copy(p);
-    // A lost visibility entry disappears immediately; never interpolate a hidden player.
-    return {self:copy(b.self),others:b.others.map(p=>blend(p,old.get(p.id)))};
+    const remote=p=>{
+      const track=[{at:b.at,p}];let last=p;
+      for(let i=history.length-2;i>=0;i--){
+        const q=history[i].others.find(q=>q.id===p.id);
+        if(!q||Math.hypot(last.position.x-q.position.x,last.position.z-q.position.z)>2)break;
+        track.unshift({at:history[i].at,p:q});last=q;
+      }
+      if(target<=track[0].at)return copy(track[0].p);
+      for(let i=1;i<track.length;i++){
+        const a=track[i-1],d=track[i];
+        if(target<=d.at&&d.at>a.at){
+          const t=(target-a.at)/(d.at-a.at);
+          return {id:p.id,position:{x:a.p.position.x+(d.p.position.x-a.p.position.x)*t,z:a.p.position.z+(d.p.position.z-a.p.position.z)*t},yaw:lerpYaw(a.p.yaw,d.p.yaw,t)};
+        }
+      }
+      return copy(p);
+    };
+    return {self:copy(b.self),others:b.others.map(remote)};
   }
 }
 
@@ -66,6 +84,7 @@ export class InputState{
     }else this.#seq=Math.max(this.#seq,frame.state.spatial.self.ackSeq);
     return true;
   }
+  get intent(){return {generation:this.#generation,...this.#vector,yaw:this.#yaw};}
   move(x,z){this.#vector=normalizeVector(x,z);this.#dirty=true;}
   turn(delta){this.#yaw=normalizeYaw(this.#yaw+delta);this.#dirty=true;}
   stop(){this.move(0,0);}

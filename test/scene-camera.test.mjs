@@ -1,5 +1,6 @@
 import test from 'node:test';
 import {validateSceneCandidate} from '../src/scene-candidate.mjs';
+import {compileCollisionCandidate} from '../src/collision-candidate.mjs';
 import {cameraAngle,cameraPose} from '../public/camera-rig.js';
 function ok(v){if(!v)throw Error("assertion failed");}
 function eq(a,b){if(JSON.stringify(a)!==JSON.stringify(b))throw Error("expected "+JSON.stringify(b)+" got "+JSON.stringify(a));}
@@ -16,3 +17,4 @@ test("reject wrong station room, duplicate seats, missing exits and path travers
 test("yaw agrees with server, pitch clamped",()=>{const a=cameraAngle(0,0,Math.PI/.006,10000);ok(Math.abs(Math.abs(a.yaw)-Math.PI)<1e-8);eq(a.pitch,.8);const p=cameraPose({position:{x:0,y:0,z:0},yaw:Math.PI/2,pitch:0,dt:0});ok(Math.abs(p.position.x+3.2)<1e-8);ok(Math.abs(p.position.z)<1e-8);eq(p.target.y,1.45);});
 test("camera retracts immediately and smoothly recovers outward",()=>{const wall={minX:-1,maxX:1,minZ:-2,maxZ:-1,minY:0,maxY:3};const a={position:{x:0,y:0,z:0},yaw:0,pitch:0,dt:.1};const p=cameraPose({...a,walls:[wall],previousDistance:3.2});ok(p.obstructed&&p.distance<.8);const q=cameraPose({...a,previousDistance:p.distance});ok(q.distance>p.distance&&q.distance<3.2);});
 test("camera near obstruction and off-ray walls",()=>{const a={position:{x:0,y:0,z:0},yaw:0,pitch:0,dt:0};eq(cameraPose({...a,walls:[{minX:3,maxX:4,minZ:-2,maxZ:-1,minY:0,maxY:3}]}).distance,3.2);const q=cameraPose({...a,walls:[{minX:-1,maxX:1,minZ:-.3,maxZ:-.2,minY:0,maxY:3}]});ok(q.firstPerson&&q.distance===0);});
+test("offline compiler accepts only structurally valid candidates and copies geometry without review authority",()=>{const m=candidate(),out=compileCollisionCandidate(m);eq(out.kind,"COLLISION_CANDIDATE_V1");eq(out.productionAllowed,false);eq(out.verification,"STRUCTURAL_ONLY");eq(out.geometry.walls,[{minX:30,maxX:31,minZ:9,maxZ:10}]);out.geometry.walls[0].minX=0;out.paths[0].points[0].x=99;eq(m.walls[0].minX,30);eq(m.paths[0].points[0].x,2);});

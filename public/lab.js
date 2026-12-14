@@ -1,10 +1,11 @@
 import {StreamParser} from './stream.js';
 import {SnapshotBuffer,InputState,joystickVector} from './lab-client.js';
+import {LocalPrediction} from './prediction.js';
 import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
 import {auxiliaryControls,monitorSnapshot,monitorVisible} from './aux-controls.js';
 const $=id=>document.getElementById(id);
 const token=sessionStorage.getItem('ssng-session');
-const snapshots=new SnapshotBuffer(),input=new InputState();
+const snapshots=new SnapshotBuffer(),input=new InputState(),prediction=new LocalPrediction();
 let lobby=null,stream=null,streamGeneration=0,lastFrameAt=0,commandBusy=false,lobbyBusy=false,pollBusy=false,selectedWire=-1,taskKey='',movePointer=null,lookPointer=null,moveOrigin=null,lookX=0,disposed=false,connected=false;
 const keys=new Set(),renderKeys=new Map();
 let monitorRecord=null;
@@ -39,14 +40,14 @@ async function api(path,body,{signal,timeout=3500}={}){
   if(!r.ok)throw Object.assign(new Error(errors[data.error]??data.error??'请求失败'),{status:r.status,code:data.error});
   return data;
 }
-function halt(){keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
+function halt(){prediction.stop();keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
 function closeStream(){const c=stream;stream=null;connected=false;const socket=activeSocket;activeSocket=null;c?.abort();socket?.close();}
-function resetState(){socketFailedGeneration=0;replacedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
+function resetState(){socketFailedGeneration=0;replacedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();prediction.clear();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
 function accept(frame){
   if(lobby?.lab&&frame.generation<lobby.lab.generation||frame.generation===replacedGeneration)return false;
   const old=snapshots.latest,changed=snapshots.push(frame,performance.now());
   if(!changed)return false;
-  lastFrameAt=performance.now();input.sync(frame);
+  lastFrameAt=performance.now();input.sync(frame);prediction.sync(frame,lastFrameAt);
   const current=frame.state.round;
   if(old&&(old.generation!==frame.generation||old.state.round.phase!==current.phase||old.state.round.self.alive!==current.self.alive))halt();
   if(current.phase!=='ACTION'||!current.self.alive||current.activeTask||current.activeDefuse||frame.state.passage?.inside)halt();
@@ -144,6 +145,11 @@ async function action(message){
   finally{commandBusy=false;render();}
 }
 function movable(){const f=snapshots.latest,r=f?.state.round;return !disposed&&!document.hidden&&connected&&performance.now()-lastFrameAt<1000&&r?.phase==='ACTION'&&r.self.alive&&!r.activeTask&&!r.activeDefuse&&!f.state.passage?.inside;}
+function samplePresentation(now){
+  const sample=snapshots.sample(now);if(!sample)return null;
+  const self=prediction.sample(now,input.intent,movable()&&!commandBusy);
+  return self&&self.id===sample.self.id?{...sample,self}:sample;
+}
 function setMove(x,z){if(!movable())return;input.move(x,z);$('move-value').textContent=x.toFixed(2)+' / '+z.toFixed(2);}
 function keyMove(){const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));setMove(x,z);}
 const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
@@ -245,6 +251,16 @@ function renderTask(r){
       $('motor-bar').value=phase;$('motor-value').textContent='转盘 '+(c.index+1)+'/3 · 当前 '+Math.round(phase*360)+'° · 目标 '+Math.round(ring.target*360)+'° ±'+Math.round(ring.tolerance*360)+'° · 失误 '+c.misses;
     }
     $('motor-stop').disabled=commandBusy||!ring;
+  }else if(type==='ARCHIVE'){
+    keyed('challenge',key,()=>{
+      const g=document.createElement('div');g.className='archive-sliders';
+      c.values.forEach((value,index)=>{
+        const label=document.createElement('label');label.textContent='锁 '+(index+1)+' · '+(Math.abs(value-c.center)<=c.tolerance?'已对齐':'待对齐');
+        const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.step='1';slider.value=String(value);slider.disabled=commandBusy;slider.setAttribute('aria-label','档案锁 '+(index+1));
+        slider.addEventListener('change',()=>send({type:'SLIDE',index,value:Number(slider.value)}));label.append(slider);g.append(label);
+      });
+      return [paragraph('将四个门锁滑至中间刻度。'),g];
+    });
   }else if(type==='BOMB_DEFUSE'){
     keyed('challenge','meter:'+s.sessionId,()=>{
       const output=document.createElement('p');output.id='meter-value';
@@ -389,7 +405,7 @@ async function openMobileHud(){
   hudUnmount=module.mountMobileHud(root,{
    read:()=>{
     const f=snapshots.latest,frame=lobby?.lab?.active&&f?.generation===lobby.lab.generation?f:null;
-    return {frame,sample:frame?snapshots.sample(performance.now()):null,context:{connected:connected&&!document.hidden&&!disposed,now:performance.now(),receivedAt:lastFrameAt,busy:commandBusy,players:lobby?.players??[]},monitor:monitorVisible(frame,monitorRecord)?monitorRecord:null,message:$('message').textContent,voice:{enabled:!!voiceClient?.enabled,microphone:!!voiceClient?.microphone}};
+    return {frame,sample:frame?samplePresentation(performance.now()):null,context:{connected:connected&&!document.hidden&&!disposed,now:performance.now(),receivedAt:lastFrameAt,busy:commandBusy,players:lobby?.players??[]},monitor:monitorVisible(frame,monitorRecord)?monitorRecord:null,message:$('message').textContent,voice:{enabled:!!voiceClient?.enabled,microphone:!!voiceClient?.microphone}};
    },
    dispatch:message=>action(message),move:(x,z)=>setMove(x,z),turn:delta=>{if(movable())input.turn(delta);},stop:()=>{halt();void pump();},stopVoice:()=>void stopVoice(),close:closeMobileHud
   });root.focus();

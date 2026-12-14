@@ -26,6 +26,8 @@ export const TaskOverlay=defineComponent({
     body=[p('检查玩偶'),grid(c.objects.map((id,i)=>b('玩偶 '+(i+1)+(c.checked.includes(id)?' ✓':''),()=>send({type:'SEARCH',object:id}),c.checked.includes(id))))];
    }else if(type==='MOTOR'){
     const ring=c.rings[c.index];if(ring){const angle=motorPhase(ring,c.start,props.at);body=[p('转盘 '+(c.index+1)+'/3 · 目标 '+Math.round(ring.target*360)+'° ±'+Math.round(ring.tolerance*360)+'°'),h('progress',{max:1,value:angle}),p('当前 '+Math.round(angle*360)+'°'),b('停止转盘',()=>send({type:'STOP',ring:c.index}))];}
+   }else if(type==='ARCHIVE'){
+    body=[p('将四个门锁滑至中间刻度。'),h('div',{class:'archive-sliders'},c.values.map((value,index)=>h('label',{key:index},['锁 '+(index+1)+' · '+(Math.abs(value-c.center)<=c.tolerance?'已对齐':'待对齐'),h('input',{type:'range',min:0,max:100,step:1,value,disabled,'aria-label':'档案锁 '+(index+1),onChange:e=>send({type:'SLIDE',index,value:Number(e.target.value)})})])))];
    }else if(type==='BOMB_DEFUSE'){
     const d=displayMeter(c,props.at);body=[p('目标 '+Math.round(d.lo*100)+'–'+Math.round(d.hi*100)+'%'),h('progress',{max:1,value:d.value}),p('已确认 '+Math.floor(d.confirmedDwell)+' / '+d.requiredDwell+' ms'),b('点击维持光标',()=>send({type:'TAP'}))];
    }

@@ -101,3 +101,7 @@ LAB_START 接收可选 suite（QUICK/FULL），仅房主在所有成员准备后
 - 客户端 `aux-controls.js` 只处理逐玩家权限投影与过期展示；服务端 `MatchSession` 与 `Round` 仍是唯一判定权威。
 
 本轮原生 Node.js 22.16.0 的 12 项测试（5 新增专项、7 既有任务回归）全部通过，8 个文件与远端候选树 blob 哈希一致；连接器中的 7 项扩展房间集成及 15 项既有房间/技能回归通过。新增 HTTP 2 项未执行。完整原生仓库、浏览器触控、正式 3D 及真实语音尚未验收。正式 START 及生产启动门禁未变更。
+
+## Stage 11：预测与档案任务
+
+此前 FULL/EXTENDED 的五类常规任务配置升级为六类（新增 ARCHIVE 四滑块）。QUICK保持不变。十人 FULL 共48项计分任务，EXTENDED 42项计分任务加一项间谍非计分任务。服务器控制有效任务状态和位置；Vue HUD 显示预测位置与权威位置。Rapier 对照是独立可选测试，不改变服务器碰撞，详见 docs/MOVEMENT_PHYSICS.md。

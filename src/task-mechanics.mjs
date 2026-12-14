@@ -108,3 +108,23 @@ export function meterDefinition({makeChallenge,minGapMs}){
     }
   };
 }
+
+// 2021-04-28 historical guide describes four sliders aligned to center.
+// Numeric range, tolerance, initial offsets and rate are engineering parameters.
+export function archiveDefinition({makeChallenge,tolerance,minGapMs}){
+ ensure(typeof makeChallenge==='function'&&Number.isInteger(tolerance)&&tolerance>=0&&tolerance<=10,'INVALID_ARCHIVE_POLICY');gapPolicy(minGapMs);
+ const valid=v=>Number.isInteger(v)&&v>=0&&v<=100,aligned=v=>Math.abs(v-50)<=tolerance;
+ return {
+  create(now){
+   const values=makeChallenge();
+   ensure(Number.isFinite(now)&&Array.isArray(values)&&values.length===4&&values.every(valid)&&!values.every(aligned),'INVALID_ARCHIVE_CHALLENGE');
+   return {values:[...values],last:now-minGapMs};
+  },
+  view(d){return {values:[...d.values],center:50,tolerance};},
+  step(d,a,now){
+   ensure(a?.type==='SLIDE'&&Number.isInteger(a.index)&&a.index>=0&&a.index<4&&valid(a.value),'INVALID_ARCHIVE_ACTION');
+   timeCheck(d,now,minGapMs);d.values[a.index]=a.value;
+   return {data:d,done:d.values.every(aligned)};
+  }
+ };
+}

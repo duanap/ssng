@@ -82,3 +82,16 @@ npm run socket:lab
 ```
 
 Optional native socket acceptance: `npm --prefix network test`. No public listener, no additional database or paid CI. Actual Socket.IO dependency installation/build/handshake acceptance is pending in the current environment. See docs/SOCKET_LAB.md.
+
+## Stage 11: movement reconciliation and archive interaction
+
+The loopback fixtures now expose their own collision descriptor to the local presentation predictor, and the authoritative server and browser share the same AABB transform. Remote interpolation uses a bounded snapshot timeline. No predicted position is sent to the server. FULL/EXTENDED now include archive unlocking: four sliders aligned to the middle, based on a 2021-04-28 walkthrough description. This brings the engineering interaction count to seven including emergency defuse; exact archive tolerance/layout and two other tasks remain unverified. QUICK remains unchanged.
+
+Offline candidate geometry inspection: `npm run map:inspect -- candidate.json`. Optional real Rapier comparison (not a gameplay replacement):
+
+```sh
+npm --prefix physics install
+npm run physics:check
+```
+
+Actual Rapier WASM installation and acceptance are pending; the engine still uses the tested shared flat collision. See docs/MOVEMENT_PHYSICS.md.
