@@ -12,13 +12,13 @@ export const MobileGame=defineComponent({
  setup(props){
   const read=()=>props.host.read(),view=shallowRef(read()),pitch=ref(0),sceneError=ref(''),stick=ref({x:0,z:0});
   const communicationOpen=ref(false);
-  let timer=null,lastGeneration=0;
+  let timer=null,lastGeneration=0,communicationTrigger=null;
   const model=()=>mobileHud(view.value.frame,view.value.context);
   const liveModel=()=>{const x=read();return mobileHud(x.frame,x.context);};
   const touch=new TouchControls({canMove:()=>!communicationOpen.value&&liveModel().canMove,move:(x,z)=>props.host.move(x,z),look:(dx,dy)=>{pitch.value=cameraAngle(0,pitch.value,dx,dy).pitch;props.host.turn(dx*.006);},stop:()=>props.host.stop(),stick:v=>stick.value=v});
   function stop(){touch.cancel();}
-  function openCommunication(){stop();communicationOpen.value=true;}
-  function closeCommunication(){communicationOpen.value=false;stop();}
+  function openCommunication(){if(communicationOpen.value)return;communicationTrigger=document.activeElement;stop();communicationOpen.value=true;}
+  function closeCommunication(){communicationOpen.value=false;stop();const trigger=communicationTrigger;communicationTrigger=null;queueMicrotask(()=>{if(trigger?.isConnected)trigger.focus();});}
   function refresh(){
    const next=read(),m=mobileHud(next.frame,next.context);
    if(m.generation!==lastGeneration){lastGeneration=m.generation;pitch.value=0;sceneError.value='';communicationOpen.value=false;stop();}
@@ -45,9 +45,9 @@ export const MobileGame=defineComponent({
    const voice=()=>view.value.voice?.enabled?h('div',{class:'sg-voice'},[h('small',view.value.voice.microphone?'麦克风开启':'语音接收'),b('关闭语音',()=>props.host.stopVoice?.())]):null;
    const message=()=>h('p',{class:'sg-message',role:'status'},view.value.message??'');
    return h('main',{class:'sg-client','aria-label':'手机游戏 HUD'},[
-    h('header',{class:'sg-top'},[h('div',[h('strong',m.role+(m.promoted?' · 已晋升':'')),h('small',m.exileMode+(m.spyMode?' · 双面间谍':'')),h('small',m.fresh?(m.alive?({ACTION:'行动',MEETING:'会议',ENDED:'已结束'}[m.phase]??'等待'):'已淘汰'):'连接中断')]),h('div',{class:'sg-progress'},[h('span','任务 '+m.progress.completed+'/'+m.progress.total),h('progress',{max:Math.max(1,m.progress.total),value:m.progress.completed})]),h('div',{class:'sg-time'},[h('strong',sec(m.remaining)+' 秒'),m.emergency!==null?h('small','紧急 '+sec(m.emergency)+' 秒'):null]),voice(),b('交流',openCommunication),b('返回',()=>props.host.close())]),
+    h('header',{class:'sg-top',inert:communicationOpen.value},[h('div',[h('strong',m.role+(m.promoted?' · 已晋升':'')),h('small',m.exileMode+(m.spyMode?' · 双面间谍':'')),h('small',m.fresh?(m.alive?({ACTION:'行动',MEETING:'会议',ENDED:'已结束'}[m.phase]??'等待'):'已淘汰'):'连接中断')]),h('div',{class:'sg-progress'},[h('span','任务 '+m.progress.completed+'/'+m.progress.total),h('progress',{max:Math.max(1,m.progress.total),value:m.progress.completed})]),h('div',{class:'sg-time'},[h('strong',sec(m.remaining)+' 秒'),m.emergency!==null?h('small','紧急 '+sec(m.emergency)+' 秒'):null]),voice(),b('交流',openCommunication),b('返回',()=>props.host.close())]),
     message(),m.exileNotice&&m.phase==='ACTION'?h('p',{class:'sg-message',role:'status'},m.exileNotice):null,
-    h('div',{class:'sg-content'},[
+    h('div',{class:'sg-content',inert:communicationOpen.value},[
      h('aside',{class:'sg-tasks'},[h('h2','个人任务'),...m.tasks.map(t=>h('div',{key:t.id,class:t.completed?'sg-done':''},(t.completed?'✓ ':'○ ')+t.label)),...m.inspection.map((x,i)=>h('p',{key:i},'私人查证：'+x.name+' · '+x.result))]),
      h('section',{class:'sg-stage'},[
       renderScene(),
@@ -59,9 +59,9 @@ export const MobileGame=defineComponent({
      ]),
      h('aside',{class:'sg-actions'},[h('h2','操作'),...controls.map(command),!controls.length?h('p','暂无可用操作'):null,...(view.value.monitor?.counts??[]).map(x=>h('p',{key:x.id},x.id+'：'+x.count)),b('语音 / 文字 / 笔记',openCommunication)])
     ]),
-    m.task?h('div',{class:'sg-modal'},[h(TaskOverlay,{key:m.task.session.sessionId,active:m.task,generation:m.generation,disabled:!m.fresh||ctx.busy,at,onIntent:intent}),message()]):null,
-    m.phase==='MEETING'?h('div',{class:'sg-modal'},[h('section',{class:'sg-task-dialog'},[h('h2','会议'),h('p',m.meeting?(m.meeting.phase==='SPEECH'?'发言：'+m.meeting.speaker:'投票')+' · '+sec(m.meeting.remaining)+' 秒':'已淘汰'),h('div',{class:'sg-votes'},m.commands.filter(c=>c.group==='meeting').map(command)),m.meeting?.voted?h('p','已投票'):null,voice(),message(),b('语音 / 文字 / 笔记',openCommunication)])]):null,
-    m.phase==='ENDED'?h('div',{class:'sg-modal'},[h('section',{class:'sg-task-dialog'},[h('h2','对局结束'),h('p',(m.outcome?.winner==='SOLDIER'?'特种兵':'内鬼')+' 胜利'),m.exileNotice?h('p',m.exileNotice):null,b('返回结算与重开',()=>props.host.close())])]):null,
+    m.task?h('div',{class:'sg-modal',inert:communicationOpen.value},[h(TaskOverlay,{key:m.task.session.sessionId,active:m.task,generation:m.generation,disabled:!m.fresh||ctx.busy,at,onIntent:intent}),message()]):null,
+    m.phase==='MEETING'?h('div',{class:'sg-modal',inert:communicationOpen.value},[h('section',{class:'sg-task-dialog'},[h('h2','会议'),h('p',m.meeting?(m.meeting.phase==='SPEECH'?'发言：'+m.meeting.speaker:'投票')+' · '+sec(m.meeting.remaining)+' 秒':'已淘汰'),h('div',{class:'sg-votes'},m.commands.filter(c=>c.group==='meeting').map(command)),m.meeting?.voted?h('p','已投票'):null,voice(),message(),b('语音 / 文字 / 笔记',openCommunication)])]):null,
+    m.phase==='ENDED'?h('div',{class:'sg-modal',inert:communicationOpen.value},[h('section',{class:'sg-task-dialog'},[h('h2','对局结束'),h('p',(m.outcome?.winner==='SOLDIER'?'特种兵':'内鬼')+' 胜利'),m.exileNotice?h('p',m.exileNotice):null,b('返回结算与重开',()=>props.host.close())])]):null,
     communicationOpen.value?h('div',{class:'sg-modal sg-communication-modal'},[h(CommunicationPanel,{key:m.generation,view:view.value,host:props.host,onClose:closeCommunication})]):null
    ]);
   };

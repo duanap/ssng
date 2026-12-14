@@ -47,7 +47,8 @@ async function inspect(input){
  const scene=readGlbDocument(mapGlb,decode);
  need(visibleNodes(scene.json).some(n=>hasMesh(scene.json,n)),'SCENE_MESH_REQUIRED');
  const actorStats=inspectActorGlb(actorGlb,{idleClip:actor.clips.idle,walkClip:actor.clips.walk});
- return {candidate,actor,manifestBytes:mapManifest,glbBytes:mapGlb,actorGlbBytes:actorGlb,report:{kind:'SCENE_PACKAGE_AUDIT',verification:'STRUCTURAL_ONLY',renderAllowed:false,productionAllowed:false,mapId:map.id,manifestSha256,assetSha256,actorManifestSha256,actorSha256,map:{...map,bytes:mapGlb.byteLength,scenes:scene.json.scenes.length},actor:{...actorStats,bytes:actorGlb.byteLength,licenseRecord:actor.asset.licenseRecord}}};
+ const actorStructure=readGlbDocument(actorGlb,decode).structure;
+ return {candidate,actor,manifestBytes:mapManifest,glbBytes:mapGlb,actorGlbBytes:actorGlb,report:{kind:'SCENE_PACKAGE_AUDIT',verification:'STRUCTURAL_ONLY',renderAllowed:false,productionAllowed:false,mapId:map.id,manifestSha256,assetSha256,actorManifestSha256,actorSha256,map:{...map,bytes:mapGlb.byteLength,scenes:scene.json.scenes.length,structure:scene.structure},actor:{...actorStats,bytes:actorGlb.byteLength,licenseRecord:actor.asset.licenseRecord,structure:actorStructure}}};
 }
 export async function auditSceneBundle(input){return (await inspect(input)).report;}
 // Review must be supplied separately by a trusted host, never read from a candidate bundle.

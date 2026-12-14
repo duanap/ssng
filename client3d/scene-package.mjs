@@ -1,5 +1,6 @@
 // Offline review boundary. A trusted human-reviewed digest record must be provided; this does not open the game gate.
 import {validateSceneCandidate} from '../src/scene-candidate.mjs';
+import {inspectAssetStructure} from './asset-budget.mjs';
 function need(ok,code){if(!ok)throw Error(code);}
 
 function bytesOf(v){if(v instanceof ArrayBuffer)return new Uint8Array(v);if(v instanceof Uint8Array)return v;throw Error("INVALID_BYTES");}
@@ -20,8 +21,9 @@ export function readGlbDocument(input,decode){
  need(json?.asset?.version==="2.0"&&Array.isArray(json.scenes)&&json.scenes.length>0&&(!Object.hasOwn(json,"scene")||Number.isInteger(json.scene)&&json.scene>=0&&json.scene<json.scenes.length),"INVALID_GLB_SCENE");
  need(Array.isArray(json.buffers??[])&&(json.buffers??[]).length<=1&&(json.buffers??[]).every(x=>!Object.hasOwn(x,"uri")&&Number.isSafeInteger(x.byteLength)&&x.byteLength>0&&x.byteLength<=binary&&binary-x.byteLength<4),"EXTERNAL_GLB_BUFFER");
  need(Array.isArray(json.images??[])&&(json.images??[]).every(x=>!Object.hasOwn(x,"uri")&&Number.isInteger(x.bufferView)&&x.bufferView>=0&&["image/png","image/jpeg","image/webp"].includes(x.mimeType)),"EXTERNAL_GLB_IMAGE");
- need(!(json.extensionsRequired??[]).some(x=>!["KHR_lights_punctual","KHR_materials_unlit","KHR_materials_emissive_strength","KHR_texture_transform"].includes(x)),"UNSUPPORTED_GLB_EXTENSION");
- return {json,bytes:b.byteLength,binaryBytes:binary};
+ need(Array.isArray(json.extensionsRequired??[])&&!(json.extensionsRequired??[]).some(x=>!["KHR_lights_punctual","KHR_materials_unlit","KHR_materials_emissive_strength","KHR_texture_transform"].includes(x)),"UNSUPPORTED_GLB_EXTENSION");
+ const structure=inspectAssetStructure(json,binary);
+ return {json,bytes:b.byteLength,binaryBytes:binary,structure};
 }
 export function inspectGlb(input,decode){const doc=readGlbDocument(input,decode);return {scenes:doc.json.scenes.length,bytes:doc.bytes};}
 

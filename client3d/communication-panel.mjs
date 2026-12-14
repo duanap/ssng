@@ -1,15 +1,19 @@
-import {defineComponent,h,ref} from 'vue';
+import {defineComponent,h,ref,watch,onMounted} from 'vue';
 import {communicationModel,communicationIntent} from './communication-model.mjs';
 export const CommunicationPanel=defineComponent({
  name:'SSNGCommunicationPanel',
  props:{view:{type:Object,required:true},host:{type:Object,required:true}},emits:['close'],
  setup(props,{emit}){
-  const text=ref(''),note=ref(''),target=ref('');
+  const text=ref(''),note=ref(''),target=ref(''),dialog=ref(null);
   const live=()=>props.host.read();
+  const rendered=()=>communicationModel(props.view.frame,props.view.context,props.view.voice);
+  // Never carry a text draft into a different speaking window.
+  watch(()=>rendered().epoch,()=>{text.value='';},{flush:'sync'});
+  onMounted(()=>dialog.value?.focus());
   async function submit(type){
-   const current=live(),m=communicationModel(current.frame,current.context,current.voice);
+   const displayed=rendered(),current=live(),m=communicationModel(current.frame,current.context,current.voice);
    const draft=type==='TEXT'?text.value:note.value,selected=target.value;
-   const message=communicationIntent(current.frame,current.context,{type,generation:m.generation,epoch:m.epoch,target:selected,text:draft});
+   const message=communicationIntent(current.frame,current.context,{type,generation:displayed.generation,epoch:displayed.epoch,target:selected,text:draft});
    if(!message)return;
    if(await props.host.dispatch(message)){
     const after=live(),next=communicationModel(after.frame,after.context,after.voice);
@@ -22,7 +26,7 @@ export const CommunicationPanel=defineComponent({
   return ()=>{
    const m=communicationModel(props.view.frame,props.view.context,props.view.voice),v=m.voice;
    const b=(label,fn,disabled=false)=>h('button',{type:'button',onClick:fn,disabled},label);
-   return h('section',{class:'sg-task-dialog sg-communication','aria-label':'语音、文字与私人笔记'},[
+   return h('section',{ref:dialog,tabindex:-1,role:'dialog','aria-modal':'true',class:'sg-task-dialog sg-communication','aria-label':'语音、文字与私人笔记',onKeydown:e=>{if(e.key==='Escape'){e.preventDefault();emit('close');}}},[
     h('header',{class:'sg-communication-header'},[h('h2','交流'),b('返回对局',()=>emit('close'))]),
     h('p',{role:'status'},m.fresh?(m.canText?'当前允许发言':'当前无文字发言权限'):'连接中断，等待恢复'),
     v.available?h('div',{class:'sg-communication-voice'},[h('p',{role:'status'},v.status),b(v.enabled?'关闭语音':'启用语音',()=>props.host.toggleVoice?.(),v.busy),b(v.microphone?'关闭麦克风与语音':'开启麦克风',()=>v.microphone?props.host.stopVoice?.():props.host.startVoiceMic?.(),v.busy||(!v.microphone&&!v.canMic)),b('恢复音频播放',()=>props.host.resumeAudio?.(),!v.enabled)]):null,

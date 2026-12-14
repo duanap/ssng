@@ -31,3 +31,9 @@ npm --prefix client3d run build
 ## Stage 16 combined resource bundle
 
 The offline scene:verify command and readReviewedSceneBundle/prepareReviewedScene adapters bind map and actor files plus their manifests. See SCENE_INTAKE.md for package schema, actual test scope and host disposal. New bundle sceneBinding must also match actor manifest and asset SHA-256. No default asset or map is bundled; engineering match remains blocked from scene rendering. Existing single-map API remains compatible.
+
+## Stage 24：资产结构与渲染预算
+
+共享 GLB reader 在构建 WebGL 对象前拒绝节点环、重复父节点、重复或非根场景入口、超深树、非法内嵌 bufferView / image / accessor 引用以及超过上限的资产结构。map/actor 审核报告附 structure 数量统计。现有 JSON-only 测试夹具继续允许省略 accessor 计数，因此这不是完整 glTF 合规性/可绘制性检查。默认手机渲染预算为 160 万绘制像素、单边 4096、原 DPR 上限 1.5；按容器大小降分辨率，不改变 CSS 尺寸或视野。预算是工程默认值，需设备性能实测后校准。
+
+没有添加真实地图或资产，未更改证据要求、可信审核与服务端绑定、生产门禁。没有验证贴图实际解码尺寸、材质复杂度、GPU 帧率或真实 Three.js 构建。

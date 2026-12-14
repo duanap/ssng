@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {readReviewedMap,SceneActors} from './scene-package.mjs';
 import {cameraPose} from '../public/camera-rig.js';
 import {MotionTracker} from './motion.mjs';
+import {renderResolution} from './asset-budget.mjs';
 function disposeTree(root){
  const geometries=new Set(),materials=new Set(),textures=new Set();
  root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});
@@ -30,7 +31,7 @@ export async function createThreeScene({canvas,manifestBytes,glbBytes,review,act
   remove:a=>{for(const [id,model] of models)if(model===a)models.delete(id);scene.remove(a.object);a.dispose();}
  });
  function resize(){
-  const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),d=Math.min(pixelRatioCap,window.devicePixelRatio||1);
+  const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),d=renderResolution(w,h,window.devicePixelRatio||1,pixelRatioCap).ratio;
   if(w===width&&h===height&&d===pixelRatio)return;
   width=w;height=h;pixelRatio=d;renderer.setPixelRatio(d);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  }
