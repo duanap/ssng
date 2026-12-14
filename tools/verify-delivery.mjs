@@ -14,7 +14,7 @@ export function deliveryPlan({browser=false}={}){
   {id:'socket-native',package:'network',args:['test'],timeout:90000},
   {id:'voice-build',package:'media',args:['run','build'],timeout:180000},
   {id:'rapier-native',package:'physics',args:['test'],timeout:90000},
-  ...(browser?[{id:'browser-lobby',package:'.',python:true,args:['tools/verify-lobby-browser.py'],timeout:90000}]:[])
+  ...(browser?[{id:'browser-lobby',package:'.',python:true,args:['tools/verify-lobby-browser.py'],timeout:90000},{id:'browser-hud',package:'.',requires:['hud-build'],python:true,args:['tools/verify-hud-browser.py'],timeout:120000}]:[])
  ];
 }
 export function dependencyProblems(root,pkg){
@@ -41,9 +41,11 @@ export function verifyDelivery({root=ROOT,browser=false,inspect=dependencyProble
  for(const step of deliveryPlan({browser})){
   let result;
   try{
+   const unmet=(step.requires??[]).filter(id=>!steps.some(s=>s.id===id&&s.state==='PASS'));
    if(!checked.has(step.package))checked.set(step.package,inspect(root,step.package));
    const problems=checked.get(step.package);
-   if(problems.length){result={id:step.id,state:'BLOCKED',reason:problems.join('; ')};}
+   if(unmet.length){result={id:step.id,state:'BLOCKED',reason:'Prerequisite not passed: '+unmet.join(', ')};}
+   else if(problems.length){result={id:step.id,state:'BLOCKED',reason:problems.join('; ')};}
    else{
     log('Running '+step.id);
     const r=run(step,root);
@@ -54,7 +56,7 @@ export function verifyDelivery({root=ROOT,browser=false,inspect=dependencyProble
   log(result.id+': '+result.state+(result.reason?' - '+result.reason:''));
  }
  const failed=steps.filter(x=>x.state==='FAIL').length,blocked=steps.filter(x=>x.state==='BLOCKED').length;
- return {steps,passed:steps.filter(x=>x.state==='PASS').length,failed,blocked,exitCode:failed?1:blocked?2:0,productionAllowed:false,notCovered:[...(!browser?['browser-lobby']:[]),'actual WebRTC audio and device acceptance','original map/task/asset evidence']};
+ return {steps,passed:steps.filter(x=>x.state==='PASS').length,failed,blocked,exitCode:failed?1:blocked?2:0,productionAllowed:false,notCovered:[...(!browser?['browser-lobby','browser-hud']:[]),'actual WebRTC audio and device acceptance','original map/task/asset evidence']};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  const flags=process.argv.slice(2);

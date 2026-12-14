@@ -46,3 +46,10 @@ dcc26737da4a95b7579c859e5ecb5769e400ebde tools/verify-scene-package.mjs
 ```
 
 以上 18 个文件均以 git hash-object 对本地原生测试相关源码核验并与候选 Git 树逐项比较。完整仓库下载及 npm 依赖仍受 DNS 阻塞；没有验证真实 WebRTC、Three.js、Socket.IO 或 Rapier 运行。历史浏览器环境存在管理策略阻止启动的问题，本轮未声称重新验收浏览器。
+
+## Stage 25–26：性能回归与验收入口
+
+- `npm run test:performance`：房间认证只检查目标房间，周期 sweep 仍清理全部；任务计数/个人任务索引；轻量 presence（不渲染任务挑战、不携带角色或选票）；重复连接集合不触发权限重建。
+- `npm run check:source` 自动发现维护目录下的 JS/MJS/CJS，包括新增测试；排除依赖、生成 bundle 和构建目录；缺目录或意外符号链接即失败。根 check 先运行该检查再执行 node --test。
+- `npm run verify:delivery -- --browser` 增加 browser-hud；必须本次 hud-build PASS，否则 BLOCKED。浏览器验证两种手机横屏尺寸、HUD 不渲染未经批准地图、私人笔记隔离、摇杆移动/释放、会议投票与重开前重置。需本机安装 Playwright/Chromium；工具不安装依赖、不启用外部联机、不申请麦克风。
+- 原版地图、任务、素材、真机性能、真实语音仍须单独验收。所有自动步骤通过也不代表允许正式发布。
