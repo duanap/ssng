@@ -6,19 +6,19 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {auditEvidencePackage,validateEvidenceManifest} from "../src/evidence-package.mjs";
 const baseline="2021-04-eight-room",png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]),mp4=Buffer.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,0,0]),sha=b=>createHash("sha256").update(b).digest("hex");
-function artifact(bytes,patch={}){return {id:"map-shot",path:"artifacts/map.png",kind:"SCREENSHOT",mediaType:"image/png",bytes:bytes.length,sha256:sha(bytes),description:"Synthetic fixture only",recordedAt:"2026-12-14T10:00:00Z",recordedBy:"fixture-reviewer",version:baseline,versionRelation:"MATCHES_BASELINE",sourceRefs:["S13"],ruleRefs:["R18"],gateRefs:["G1"],...patch};}
+function artifact(bytes,patch={}){return {id:"map-shot",path:"artifacts/map.png",kind:"SCREENSHOT",mediaType:"image/png",bytes:bytes.length,sha256:sha(bytes),description:"Synthetic fixture only",recordedAt:"2026-12-14T10:00:00Z",recordedBy:"fixture-reviewer",version:baseline,versionRelation:"MATCHES_BASELINE",sourceRefs:["S13"],ruleRefs:["R18"],gateRefs:["G1_MAP"],...patch};}
 function manifest(artifacts=[artifact(png)]){return {schemaVersion:1,kind:"SSNG_REPLICA_EVIDENCE_PACKAGE",packageId:"map-review-fixture",baseline,createdAt:"2026-12-14T10:00:00Z",recordedBy:"fixture-reviewer",artifacts};}
 async function fixture(t,bytes=png,artifacts=[artifact(bytes)]){const root=await mkdtemp(join(tmpdir(),"ssng-evidence-"));t.after(()=>rm(root,{recursive:true,force:true}));await mkdir(join(root,"artifacts"));await writeFile(join(root,"manifest.json"),JSON.stringify(manifest(artifacts)));await writeFile(join(root,"artifacts",artifacts[0].path.split("/").at(-1)),bytes);return root;}
 test("valid package checks media signature, byte count and SHA-256 without approval",async t=>{
  const root=await fixture(t),r=await auditEvidencePackage(root);assert.equal(r.kind,"EVIDENCE_PACKAGE_AUDIT");assert.equal(r.artifactCount,1);assert.equal(r.totalBytes,png.length);
  assert.equal(r.verification,"FILE_HASH_AND_METADATA_ONLY");assert.equal(r.contentReviewed,false);assert.equal(r.releaseAllowed,false);
- assert.equal(r.ruleCoverage.find(x=>x.id==="R18").status,"INDEXED_PENDING_HUMAN_REVIEW");assert.equal(r.gateCoverage.find(x=>x.id==="G1").status,"INDEXED_PENDING_HUMAN_REVIEW");
+ assert.equal(r.ruleCoverage.find(x=>x.id==="R18").status,"INDEXED_PENDING_HUMAN_REVIEW");assert.equal(r.gateCoverage.find(x=>x.id==="G1_MAP").status,"INDEXED_PENDING_HUMAN_REVIEW");
 });
 test("tampered bytes and media signatures fail closed",async t=>{const root=await fixture(t);await writeFile(join(root,"artifacts","map.png"),Buffer.from("not a PNG"));await assert.rejects(auditEvidencePackage(root),/EVIDENCE_MEDIA_SIGNATURE_MISMATCH|EVIDENCE_SHA256_MISMATCH/);});
 test("baseline mismatch cannot be labelled MATCHES_BASELINE",async t=>{const a=artifact(png,{version:"2021-06-23-update"}),root=await fixture(t,png,[a]);await assert.rejects(auditEvidencePackage(root),/ARTIFACT_VERSION_RELATION_MISMATCH/);});
 test("task observations are indexed by behavior and remain pending review",async t=>{
  const observations=["START","CORRECT_ACTION","INCORRECT_ACTION","COMPLETE"].map((behavior,i)=>({taskType:"PIPE",behavior,atMs:i*1000,note:"Synthetic test fixture"}));
- const a=artifact(mp4,{id:"pipe-run",path:"artifacts/pipe.mp4",kind:"TASK_RECORDING",mediaType:"video/mp4",bytes:mp4.length,sha256:sha(mp4),durationMs:5000,observations,ruleRefs:["R17"],gateRefs:["G3"],sourceRefs:["S15"]});
+ const a=artifact(mp4,{id:"pipe-run",path:"artifacts/pipe.mp4",kind:"TASK_RECORDING",mediaType:"video/mp4",bytes:mp4.length,sha256:sha(mp4),durationMs:5000,observations,ruleRefs:["R17"],gateRefs:["G3_TASKS"],sourceRefs:["S15"]});
  const root=await fixture(t,mp4,[a]),r=await auditEvidencePackage(root),pipe=r.taskCoverage.items.find(x=>x.taskType==="PIPE");
  assert.equal(pipe.status,"PARTIAL_PENDING_HUMAN_REVIEW");assert.equal(pipe.indexedBehaviors,4);assert.equal(pipe.reviewedBehaviors,0);
  assert.equal(pipe.behaviors.find(x=>x.behavior==="INTERRUPT").status,"MISSING");assert.equal(r.releaseAllowed,false);

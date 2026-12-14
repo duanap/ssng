@@ -2,7 +2,7 @@
 
 ## 用途与边界
 
-此工具为原版地图、玩法和九类任务的研究资料建立可复核的本地清单。它验证 manifest 字段、文件路径、媒体类型签名、字节数及 SHA-256，并输出 R01–R21/G0–G5 和任务行为的索引覆盖。
+此工具为原版地图、玩法和九类任务的研究资料建立可复核的本地清单。它验证 manifest 字段、文件路径、媒体类型签名、字节数及 SHA-256，并输出 R01–R21/G0_VERSION、G1_MAP、G2_RULES、G3_TASKS、G4_VISUAL、G5_RELEASE 和任务行为的索引覆盖。
 
 它不上传资料、不改写证据台账、不播放/解码视频、不判断视频内容是否真实，也不验证来源的权威性。任何通过结果都只表示文件完整性与元数据结构通过；contentReviewed=false、releaseAllowed=false、productionAllowed=false 永远保持。必须由人工逐段观看/检查并将证据 SHA-256、观察记录和测试引用写入审核流程，才可能更新 R/G 状态。
 
@@ -42,7 +42,7 @@ my-evidence/
     "versionRelation": "MATCHES_BASELINE",
     "sourceRefs": ["S13"],
     "ruleRefs": ["R18"],
-    "gateRefs": ["G1"],
+    "gateRefs": ["G1_MAP"],
     "observations": []
   }]
 }
