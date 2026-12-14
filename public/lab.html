@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#151d28"><title>SSNG · 本机工程对局</title><link rel="stylesheet" href="/lab.css"><script type="module" src="/lab.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#151d28"><title>SSNG · 本机工程对局</title><link rel="stylesheet" href="/lab.css"><link rel="stylesheet" href="/client-hud.css"><script type="module" src="/lab.js"></script></head>
 <body>
 <header class="top"><div><strong>SSNG 工程对局</strong><small>非原版地图 · 仅本机验证</small></div><output id="connection" role="status">连接中</output><a href="/">返回房间</a></header>
 <main>
 <section id="waiting"><h1 id="room-title">正在读取房间</h1><p id="room-detail"></p><div class="row"><label for="lab-suite">测试类型</label><select id="lab-suite"><option value="QUICK">快速（电线）</option><option value="FULL">全任务（五种常规＋紧急）</option><option value="EXTENDED">扩展技能（至少3人）</option></select><button id="start" disabled>开始工程测试</button><button id="refresh">刷新</button></div><p>两人以上，所有人准备且在线后由房主开局。正式游戏未开放。</p></section>
 <section id="game" hidden>
-<div class="hud"><strong id="identity"></strong><span id="phase"></span><output id="clock"></output><output id="progress"></output><button id="reset" hidden>结束测试</button></div>
+<div class="hud"><strong id="identity"></strong><span id="phase"></span><output id="clock"></output><output id="progress"></output><button id="mobile-hud-open" disabled>新版 HUD（需构建）</button><button id="reset" hidden>结束测试</button></div>
 <div class="game-grid">
 <div class="column">
 <section id="action"><h2>移动与镜头输入</h2><p id="position"></p><div class="pads"><div id="move-pad" class="pad" tabindex="0" aria-label="移动摇杆">移动<br><small>按住拖动</small><output id="move-value">0 / 0</output></div><div id="look-pad" class="pad" tabindex="0" aria-label="视角方向">视角<br><small>左右滑动</small><output id="look-value">0°</output></div></div><p class="hint">键盘兼容：WASD / 方向键移动，Q/E 转向。这里只显示坐标，不渲染地图或角色。</p></section>
@@ -22,4 +22,5 @@
 </section>
 <p id="message" role="status" aria-live="polite"></p>
 </main>
+<div id="mobile-hud-root" class="sg-root" tabindex="-1" hidden></div>
 </body></html>

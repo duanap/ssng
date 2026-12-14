@@ -8,6 +8,7 @@ const snapshots=new SnapshotBuffer(),input=new InputState();
 let lobby=null,stream=null,streamGeneration=0,lastFrameAt=0,commandBusy=false,lobbyBusy=false,pollBusy=false,selectedWire=-1,taskKey='',movePointer=null,lookPointer=null,moveOrigin=null,lookX=0,disposed=false,connected=false;
 const keys=new Set(),renderKeys=new Map();
 let monitorRecord=null;
+let hudUnmount=null,hudOpening=false,hudAttempt=0;
 let voiceClient=null,voiceBusy=false,voiceAttempt=0,voiceClosing=null;
 const roleName={SOLDIER:'特种兵',IMPOSTOR:'内鬼',SPY:'双面间谍'};
 const phaseName={ACTION:'行动',MEETING:'会议',ENDED:'已结束'};
@@ -39,7 +40,7 @@ async function api(path,body,{signal,timeout=3500}={}){
 }
 function halt(){keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
 function closeStream(){const c=stream;stream=null;connected=false;c?.abort();}
-function resetState(){monitorRecord=null;void stopVoice();closeStream();snapshots.reset();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
+function resetState(){closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
 function accept(frame){
   if(lobby?.lab&&frame.generation<lobby.lab.generation)return false;
   const old=snapshots.latest,changed=snapshots.push(frame,performance.now());
@@ -279,6 +280,7 @@ async function startVoiceMic(){
 function render(){
   const f=snapshots.latest,active=!!f&&!!lobby?.lab?.active&&f.generation===lobby.lab.generation;
   $('waiting').hidden=active;$('game').hidden=!active;
+  $('mobile-hud-open').disabled=!active||hudOpening;
   $('room-title').textContent=lobby?'房间 '+lobby.code:'未连接房间';
   $('room-detail').textContent=lobby?lobby.players.map(p=>p.name+' '+(p.ready?'已准备':'未准备')+(p.connected?'':' · 离线')).join(' / '):'请先创建或加入房间';
   $('start').disabled=commandBusy||!lobby||lobby.lab.active||lobby.host!==lobby.self.id||lobby.players.length<2||!lobby.players.every(p=>p.ready&&p.connected);
@@ -343,6 +345,34 @@ function render(){
   selectOptions('note-target',lobby.players.filter(p=>p.id!==r.self.id));
   keyed('notes',JSON.stringify(c?.notes??[]),()=>(c?.notes??[]).map(n=>paragraph(name(n.target)+'：'+n.text)));
 }
+function closeMobileHud(){
+ ++hudAttempt;const dispose=hudUnmount;hudUnmount=null;
+ try{dispose?.();}finally{
+  $('mobile-hud-root').hidden=true;
+  document.querySelector('header.top').inert=false;document.querySelector('body > main').inert=false;
+  if(dispose){halt();void pump();if(!document.hidden)$('mobile-hud-open').focus();}
+ }
+}
+async function openMobileHud(){
+ if(hudUnmount||hudOpening||!snapshots.latest)return;
+ const attempt=++hudAttempt;hudOpening=true;render();
+ try{
+  const module=await import('/client-bundle.js');
+  if(attempt!==hudAttempt||disposed||document.hidden||!snapshots.latest)return;
+  halt();
+  const root=$('mobile-hud-root');root.hidden=false;
+  document.querySelector('header.top').inert=true;document.querySelector('body > main').inert=true;
+  hudUnmount=module.mountMobileHud(root,{
+   read:()=>{
+    const f=snapshots.latest,frame=lobby?.lab?.active&&f?.generation===lobby.lab.generation?f:null;
+    return {frame,sample:frame?snapshots.sample(performance.now()):null,context:{connected:connected&&!document.hidden&&!disposed,now:performance.now(),receivedAt:lastFrameAt,busy:commandBusy,players:lobby?.players??[]},monitor:monitorVisible(frame,monitorRecord)?monitorRecord:null,message:$('message').textContent,voice:{enabled:!!voiceClient?.enabled,microphone:!!voiceClient?.microphone}};
+   },
+   dispatch:message=>action(message),move:(x,z)=>setMove(x,z),turn:delta=>{if(movable())input.turn(delta);},stop:()=>{halt();void pump();},stopVoice:()=>void stopVoice(),close:closeMobileHud
+  });root.focus();
+ }catch(e){closeMobileHud();notice('新版 HUD 尚未构建或加载失败：'+e.message);}
+ finally{hudOpening=false;render();}
+}
+$('mobile-hud-open').addEventListener('click',()=>void openMobileHud());
 $('voice-toggle').addEventListener('click',()=>void toggleVoice());
 $('voice-mic').addEventListener('click',()=>void startVoiceMic());
 $('lab-suite').addEventListener('change',render);
@@ -356,8 +386,8 @@ setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollStat
 setInterval(()=>void pump(),67);
 setInterval(()=>{if(!document.hidden){if(performance.now()-lastFrameAt>1200&&snapshots.latest){connected=false;halt();status('正在重连');}render();}},100);
 setInterval(()=>{const r=snapshots.latest?.state.round;if(!document.hidden&&connected&&!commandBusy&&r?.phase==='ACTION'&&r.activeDefuse&&Number.isFinite(r.activeDefuse.challenge.value))taskStep('defuse',r.activeDefuse,{type:'UPDATE'});},250);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){monitorRecord=null;halt();closeStream();void stopVoice();render();}else void fetchLobby();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();render();}else void fetchLobby();});
 window.addEventListener('blur',()=>{halt();void pump();});
-window.addEventListener('pagehide',()=>{disposed=true;monitorRecord=null;halt();closeStream();void stopVoice();});
+window.addEventListener('pagehide',()=>{disposed=true;closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();});
 window.addEventListener('pageshow',()=>{disposed=false;void fetchLobby();});
 render();if(token)void fetchLobby();else notice('请返回房间创建或加入后再测试');

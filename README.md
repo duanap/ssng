@@ -58,3 +58,15 @@ Open the lobby at http://127.0.0.1:8080 in independent tabs, enter the lab, star
 ## Stage 8: extended skill lab
 
 The host may select EXTENDED (3–10 seats) in /lab. It exercises one spy, promotion after ordinary impostors are exiled or eliminated, a private uncounted spy task, passage entry/exit, anonymous region counts, private inspection, and the single-use virtual game item. QUICK/FULL remain unchanged. All additional fixture policies, thresholds, locations and role counts are explicitly synthetic engineering controls. No original map, scene or new historical claim is supplied. See docs/ENGINEERING_LAB.md.
+
+## Stage 9: shared mobile client and animation pipeline
+
+The optional Vue mobile HUD now uses the running lab's single authenticated transport and authoritative snapshots, with its own touch controls, six task panels, auxiliary actions and meeting/result overlay. Build locally using Node 22+:
+
+```sh
+npm --prefix client3d install
+npm --prefix client3d run build:hud
+npm run lab
+```
+
+Enter a loopback lab round, then click 新版 HUD（需构建）. It works only as an engineering HUD until a reviewed server map binding and real approved assets exist; no substitute geometry or character art is bundled. Voice/text/notes still use the existing lab panel. The optional scene/actor factory source also includes reviewed GLB skeletal-animation loading. Actual Vue/Three.js dependency installation, bundle, browser and WebGL checks remain pending. See docs/MOBILE_CLIENT.md.

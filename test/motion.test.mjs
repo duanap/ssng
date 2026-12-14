@@ -1,0 +1,9 @@
+import test from 'node:test';
+import {MotionTracker,locomotion} from '../client3d/motion.mjs';
+function ok(v,msg="assertion failed"){if(!v)throw Error(msg);}
+function eq(a,b){if(JSON.stringify(a)!==JSON.stringify(b))throw Error("expected "+JSON.stringify(b)+" got "+JSON.stringify(a));}
+function throws(fn,code){let e;try{fn();}catch(err){e=err;}ok(e?.message===code);}
+function actor(id,x=0,z=0,yaw=0){return {id,position:{x,z},yaw};}
+test("motion tracks visible pose changes, smooth speed and stops after stationary frames",()=>{const t=new MotionTracker();eq(t.update({self:actor("a"),others:[]},.05).get("a"),{speed:0,moving:false,teleport:false,dt:.05});const m=t.update({self:actor("a",.2),others:[]},.05).get("a");ok(m.moving&&m.speed>0&&m.speed<4);for(let i=0;i<20;i++)t.update({self:actor("a",.2),others:[]},.05);ok(!t.update({self:actor("a",.2),others:[]},.05).get("a").moving);});
+test("teleport, visibility loss and generation clear never create a movement spike",()=>{const t=new MotionTracker();t.update({self:actor("a"),others:[actor("b")]},.05);const moved=t.update({self:actor("a",9),others:[]},.05);ok(moved.get("a").teleport&&!moved.get("a").moving&&!moved.has("b"));eq(t.update({self:actor("a",9),others:[actor("b",9)]},.05).get("b").speed,0);t.clear();eq(t.update({self:actor("a",99),others:[]},.05).get("a").speed,0);});
+test("locomotion hysteresis, walk time scale bounds and teleport reset",()=>{eq(locomotion({speed:.1,dt:.05},"IDLE"),{mode:"IDLE",timeScale:1});eq(locomotion({speed:.1,dt:.05},"WALK"),{mode:"WALK",timeScale:.5});eq(locomotion({speed:20,dt:.05}),{mode:"WALK",timeScale:2});eq(locomotion({speed:3,dt:.05,teleport:true},"WALK"),{mode:"IDLE",timeScale:1});throws(()=>locomotion({speed:-1,dt:.05}),"INVALID_LOCOMOTION");throws(()=>new MotionTracker().update(null,1),"INVALID_MOTION_DT");});

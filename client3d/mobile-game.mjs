@@ -1,0 +1,78 @@
+import {defineComponent,h,ref,shallowRef,onMounted,onBeforeUnmount} from 'vue';
+import {mobileHud,resolveHudIntent,sceneFrame,sceneBindingMatches} from './game-model.mjs';
+import {joystickVector} from '../public/lab-client.js';
+import {cameraAngle} from '../public/camera-rig.js';
+import {GameScene} from './game-scene.mjs';
+import {TaskOverlay} from './task-overlay.mjs';
+const sec=ms=>Math.max(0,Math.ceil(ms/1000));
+export const MobileGame=defineComponent({
+ name:'SSNGMobileGame',
+ props:{host:{type:Object,required:true},scene:{type:Object,default:null}},
+ setup(props){
+  const read=()=>props.host.read(),view=shallowRef(read()),pitch=ref(0),sceneError=ref(''),stick=ref({x:0,z:0});
+  let move=null,look=null,timer=null,lastGeneration=0;
+  const model=()=>mobileHud(view.value.frame,view.value.context);
+  function stop(){move=null;look=null;stick.value={x:0,z:0};props.host.stop();}
+  function refresh(){
+   const next=read(),m=mobileHud(next.frame,next.context);
+   if(m.generation!==lastGeneration){lastGeneration=m.generation;pitch.value=0;sceneError.value='';stop();}
+   else if(!m.canMove&&(move||look))stop();
+   view.value=next;
+  }
+  function intent(request){
+   const live=read(),msg=resolveHudIntent(live.frame,live.context,request);
+   if(msg){stop();void props.host.dispatch(msg);}
+  }
+  function moveStart(e){
+   if(move||!model().canMove||e.button>0)return;
+   move={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function moveDrag(e){
+   if(!move||e.pointerId!==move.id||!model().canMove)return;
+   const v=joystickVector(e.clientX-move.x,e.clientY-move.y,42);stick.value=v;props.host.move(v.x,v.z);
+  }
+  function moveEnd(e){if(move?.id===e.pointerId){move=null;stick.value={x:0,z:0};props.host.stop();}}
+  function lookStart(e){if(look||!model().canMove||e.button>0)return;look={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}
+  function lookDrag(e){
+   if(!look||look.id!==e.pointerId||!model().canMove)return;
+   const dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;
+   pitch.value=cameraAngle(0,pitch.value,dx,dy).pitch;props.host.turn(dx*.006);
+  }
+  function lookEnd(e){if(look?.id===e.pointerId)look=null;}
+  const hide=()=>{if(document.hidden)stop();};
+  onMounted(()=>{refresh();timer=setInterval(refresh,100);window.addEventListener('blur',stop);document.addEventListener('visibilitychange',hide);});
+  onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',hide);stop();});
+  function renderScene(){
+   const scene=props.scene,live=read();
+   if(!sceneBindingMatches(live.frame,scene)||sceneError.value)return h('div',{class:'sg-scene-placeholder'},[h('strong',sceneError.value?'场景不可用':'场景尚未审核'),h('small','仅显示联机 HUD，不加载替代地图'),live.frame?h('small','工程坐标 '+live.frame.state.spatial.self.position.x.toFixed(2)+' / '+live.frame.state.spatial.self.position.z.toFixed(2)+' · 可见 '+live.frame.state.spatial.others.length+' 人'):null]);
+   return h(GameScene,{key:live.frame.generation+':'+scene.review.mapId,manifestBytes:scene.manifestBytes,glbBytes:scene.glbBytes,review:scene.review,actorFactory:scene.actorFactory,getFrame:()=>{const x=read();return sceneFrame(x.frame,x.sample,x.context,scene,pitch.value);},onError:e=>{sceneError.value=e.message;}});
+  }
+  return ()=>{
+   const m=model(),ctx=view.value.context,at=m.at+Math.min(250,Math.max(0,ctx.now-ctx.receivedAt));
+   const b=(label,click,disabled=false,cls='')=>h('button',{type:'button',onClick:click,disabled,class:cls},label);
+   const command=c=>h('button',{key:c.id,type:'button',disabled:!c.enabled,onClick:()=>intent({generation:m.generation,id:c.id})},c.label);
+   const controls=m.commands.filter(c=>c.group!=='meeting'&&!c.id.startsWith('cancel:'));
+   const voice=()=>view.value.voice?.enabled?h('div',{class:'sg-voice'},[h('small',view.value.voice.microphone?'麦克风开启':'语音接收'),b('关闭语音',()=>props.host.stopVoice?.())]):null;
+   const message=()=>h('p',{class:'sg-message',role:'status'},view.value.message??'');
+   return h('main',{class:'sg-client','aria-label':'手机游戏 HUD'},[
+    h('header',{class:'sg-top'},[h('div',[h('strong',m.role+(m.promoted?' · 已晋升':'')),h('small',m.fresh?(m.alive?({ACTION:'行动',MEETING:'会议',ENDED:'已结束'}[m.phase]??'等待'):'已淘汰'):'连接中断')]),h('div',{class:'sg-progress'},[h('span','任务 '+m.progress.completed+'/'+m.progress.total),h('progress',{max:Math.max(1,m.progress.total),value:m.progress.completed})]),h('div',{class:'sg-time'},[h('strong',sec(m.remaining)+' 秒'),m.emergency!==null?h('small','紧急 '+sec(m.emergency)+' 秒'):null]),voice(),b('返回测试页',()=>props.host.close())]),
+    message(),
+    h('div',{class:'sg-content'},[
+     h('aside',{class:'sg-tasks'},[h('h2','个人任务'),...m.tasks.map(t=>h('div',{key:t.id,class:t.completed?'sg-done':''},(t.completed?'✓ ':'○ ')+t.label)),...m.inspection.map((x,i)=>h('p',{key:i},'私人查证：'+x.name+' · '+x.result))]),
+     h('section',{class:'sg-stage'},[
+      renderScene(),
+      h('div',{class:'sg-look','aria-label':'滑动视角',onPointerdown:lookStart,onPointermove:lookDrag,onPointerup:lookEnd,onPointercancel:lookEnd,onLostpointercapture:lookEnd},m.canMove?'滑动视角':''),
+      h('div',{class:['sg-joystick',!m.canMove?'sg-inactive':''],'aria-label':'移动摇杆',onPointerdown:moveStart,onPointermove:moveDrag,onPointerup:moveEnd,onPointercancel:moveEnd,onLostpointercapture:moveEnd},[h('span',{class:'sg-knob',style:{transform:'translate('+Math.round(stick.value.x*25)+'px,'+Math.round(-stick.value.z*25)+'px)'}},'移动')]),
+      !m.fresh?h('div',{class:'sg-overlay'},'等待最新对局状态'):null,
+      m.inside?h('div',{class:'sg-overlay'},'通道内，请选择可用出口'):null,
+      !m.alive&&m.phase==='ACTION'?h('div',{class:'sg-overlay'},'已淘汰'):null
+     ]),
+     h('aside',{class:'sg-actions'},[h('h2','操作'),...controls.map(command),!controls.length?h('p','暂无可用操作'):null,...(view.value.monitor?.counts??[]).map(x=>h('p',{key:x.id},x.id+'：'+x.count)),b('语音 / 文字 / 笔记',()=>props.host.close())])
+    ]),
+    m.task?h('div',{class:'sg-modal'},[h(TaskOverlay,{key:m.task.session.sessionId,active:m.task,generation:m.generation,disabled:!m.fresh||ctx.busy,at,onIntent:intent}),message()]):null,
+    m.phase==='MEETING'?h('div',{class:'sg-modal'},[h('section',{class:'sg-task-dialog'},[h('h2','会议'),h('p',m.meeting?(m.meeting.phase==='SPEECH'?'发言：'+m.meeting.speaker:'投票')+' · '+sec(m.meeting.remaining)+' 秒':'已淘汰'),h('div',{class:'sg-votes'},m.commands.filter(c=>c.group==='meeting').map(command)),m.meeting?.voted?h('p','已投票'):null,voice(),message(),b('返回文字与语音',()=>props.host.close())])]):null,
+    m.phase==='ENDED'?h('div',{class:'sg-modal'},[h('section',{class:'sg-task-dialog'},[h('h2','对局结束'),h('p',(m.outcome?.winner==='SOLDIER'?'特种兵':'内鬼')+' 胜利'),b('返回结算与重开',()=>props.host.close())])]):null
+   ]);
+  };
+ }
+});

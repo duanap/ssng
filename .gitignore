@@ -9,3 +9,5 @@ coverage/
 public/voice-bundle.js
 
 client3d/dist/
+
+public/client-bundle.js
