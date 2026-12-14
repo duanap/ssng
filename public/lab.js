@@ -5,14 +5,14 @@ import {voicePolicyForFrame} from './voice-policy.js';
 import {LabPageFence,matchesLabFrame,freshLabFrame,currentVote} from './lab-lifecycle.js';
 import {lastLabEndMessage} from './lab-summary.js';
 import {exileNotice,exileModeName} from './exile-mode.js';
-import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
+import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter,meterConfirmationDue} from './task-controls.js';
 import {auxiliaryControls,monitorSnapshot,monitorVisible} from './aux-controls.js';
 const $=id=>document.getElementById(id);
 const token=sessionStorage.getItem('ssng-session');
 const snapshots=new SnapshotBuffer(),input=new InputState(),prediction=new LocalPrediction(),fence=new LabPageFence();
 let lobby=null,stream=null,streamGeneration=0,lastFrameAt=0,commandBusy=false,lobbyBusy=false,pollBusy=false,selectedWire=-1,taskKey='',movePointer=null,lookPointer=null,moveOrigin=null,lookX=0,disposed=false,connected=false;
 const keys=new Set(),renderKeys=new Map();
-let monitorRecord=null;
+let monitorRecord=null,meterCheckKey='';
 let activeSocket=null,socketFailedGeneration=0,replacedGeneration=0;
 let hudUnmount=null,hudOpening=false,hudAttempt=0;
 let voiceClient=null,voiceBusy=false,voiceAttempt=0,voiceClosing=null;
@@ -46,7 +46,7 @@ async function api(path,body,{signal,timeout=3500}={}){
 }
 function halt(){prediction.stop();keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
 function closeStream(){const c=stream;stream=null;connected=false;const socket=activeSocket;activeSocket=null;c?.abort();socket?.close();if(voiceClient||voiceBusy)void stopVoice();}
-function resetState(){fence.invalidate();renderKeys.clear();socketFailedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();prediction.clear();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
+function resetState(){fence.invalidate();renderKeys.clear();socketFailedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();prediction.clear();selectedWire=-1;taskKey='';meterCheckKey='';lastFrameAt=0;halt();}
 function pageCurrent(ticket=fence.ticket()){return fence.current(ticket,{hidden:document.hidden,disposed});}
 function fresh(){return freshLabFrame(snapshots.latest,lobby,{connected,now:performance.now(),receivedAt:lastFrameAt,hidden:document.hidden,disposed,replaced:fence.replaced});}
 function markReplaced(generation){
@@ -255,7 +255,7 @@ function renderTask(r){
     keyed('challenge','motor:'+s.sessionId,()=>{
       const output=document.createElement('p');output.id='motor-value';
       const progress=document.createElement('progress');progress.id='motor-bar';progress.max=1;
-      const stop=btn('停止当前转盘',()=>{const a=activeChallenge(snapshots.latest?.state.round);if(a?.type==='MOTOR')latestTaskStep({type:'STOP',ring:a.session.challenge.index});});stop.id='motor-stop';
+      const stop=btn('停止当前转盘',()=>{const a=activeChallenge(snapshots.latest?.state.round);if(a?.type==='MOTOR'&&a.session.sessionId===s.sessionId)taskStep(a.type,a.session,{type:'STOP',ring:a.session.challenge.index});});stop.id='motor-stop';
       return [paragraph('在目标角度停止，依次完成三个转盘。'),output,progress,stop];
     });
     const ring=c.rings[c.index];
@@ -278,7 +278,7 @@ function renderTask(r){
     keyed('challenge','meter:'+s.sessionId,()=>{
       const output=document.createElement('p');output.id='meter-value';
       const progress=document.createElement('progress');progress.id='meter-bar';progress.max=1;
-      const tap=btn('点击维持光标',()=>latestTaskStep({type:'TAP'}));tap.id='meter-tap';
+      const tap=btn('点击维持光标',()=>{const a=activeChallenge(snapshots.latest?.state.round);if(a?.type==='BOMB_DEFUSE'&&a.session.sessionId===s.sessionId)taskStep(a.type,a.session,{type:'TAP'});});tap.id='meter-tap';
       return [output,progress,tap];
     });
     const d=displayMeter(c,serverDisplayTime());
@@ -344,7 +344,7 @@ function render(){
   const {round:r,spatial,nearby,navigation,communication:c,bodies}=f.state,a=auxiliaryControls(f),actionPhase=r.phase==='ACTION'&&r.self.alive&&!a.inside;
   const sample=snapshots.sample(performance.now());
   $('identity').textContent=(roleName[r.self.role]??r.self.role)+(r.self.promoted?' · 已晋升':'')+(r.self.alive?' · 存活':' · 已淘汰');
-  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'全任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速')+' · '+exileModeName(f.exileMode)+(f.spyMode?' · 双面间谍':'');$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
+  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'六类常规任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速')+' · '+exileModeName(f.exileMode)+(f.spyMode?' · 双面间谍':'');$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
   const exile=connected&&performance.now()-lastFrameAt<1200&&r.phase!=='MEETING'?exileNotice(f.exileMode,r.lastExile,lobby.players):null;
   $('exile-result').hidden=!exile;$('exile-result').textContent=exile??'';
   $('reset').hidden=lobby.host!==lobby.self.id;$('reset').disabled=commandBusy||!live;
@@ -444,7 +444,15 @@ $('note-form').addEventListener('submit',e=>{e.preventDefault();const target=$('
 setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollState();if(currentVoicePolicy()&&voiceClient?.enabled)void voiceClient.refresh();else if(voiceClient||voiceBusy&&!currentVoicePolicy())void stopVoice();}},1000);
 setInterval(()=>void pump(),67);
 setInterval(()=>{if(!document.hidden){if(!fence.replaced&&performance.now()-lastFrameAt>=1200&&snapshots.latest){connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();status('正在重连');}render();}},100);
-setInterval(()=>{const r=snapshots.latest?.state.round;if(!document.hidden&&connected&&!commandBusy&&r?.phase==='ACTION'&&r.activeDefuse&&Number.isFinite(r.activeDefuse.challenge.value))taskStep('defuse',r.activeDefuse,{type:'UPDATE'});},250);
+setInterval(()=>{
+  if(!fresh()||commandBusy)return;
+  const f=snapshots.latest,cmd=meterConfirmationDue(f.state.round,serverDisplayTime());
+  if(!cmd)return;
+  const key=f.generation+':'+cmd.sessionId+':'+cmd.seq;
+  if(meterCheckKey===key)return;
+  meterCheckKey=key;
+  void action(cmd).then(ok=>{if(!ok&&meterCheckKey===key)meterCheckKey='';});
+},100);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){fence.invalidate();closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();render();}else void fetchLobby();});
 window.addEventListener('blur',()=>{halt();void pump();});
 window.addEventListener('pagehide',()=>{disposed=true;fence.invalidate();closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();});

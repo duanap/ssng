@@ -53,3 +53,7 @@ Rechecked S01, S02, the April 16 Ali213 overview (602999_3), April 15 Downkr gui
 ## Stage 19 room spy option
 
 S01 confirms a room-created spy mode independent of matching. The development fixture now accepts a separate spyMode boolean rather than tying the role to the auxiliary test suite. This is a supported capability, not proof of exact count/weights/timing or hidden identity UI. April sources again confirm the missing task names without exact interactions; no map measurement or evidence gate was promoted.
+
+## Stage 27–28 evidence recheck
+
+Rechecked the April 14 release notice https://www.taptap.cn/moment/131040674349845397, April 16 overview https://www.taptap.cn/moment/132154768314336606 and contemporaneous guide https://m.ali213.net/news/gl2104/602999_3.html. Exact-name searches for medicine configuration and experiment restart yielded room/task lists, not verified operation sequences. No footage was frame-reviewed, no original coordinates were measured. The 4/14 and 4/16 spy-recognition wording still conflicts. The new `npm run replica:readiness` reports eight observed rooms, seven observed corridor connections, unknown dimensions and seven engineering task adapters out of nine named tasks. It is an inventory, not evidence approval. No original task rules or geometry are promoted.

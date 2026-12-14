@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.26.0-dev",
+  "version": "0.28.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -30,6 +30,8 @@
     "test:mobile-communication": "node --test test/mobile-touch-communication.test.mjs test/mobile-hud.test.mjs test/voice-client.test.mjs test/voice-lifecycle.test.mjs test/lab-page-lifecycle.test.mjs",
     "test:performance": "node --test test/performance-regression.test.mjs test/ten-seat-matrix.test.mjs test/room-runtime.test.mjs test/communication.test.mjs",
     "check:source": "node tools/check-source.mjs",
-    "test:delivery-tools": "node --test test/source-check.test.mjs test/delivery-runner.test.mjs"
+    "test:delivery-tools": "node --test test/source-check.test.mjs test/delivery-runner.test.mjs",
+    "replica:readiness": "node tools/replica-readiness.mjs",
+    "test:replica": "node --test test/replica-readiness.test.mjs test/lab-task-suite.test.mjs test/task-mechanics.test.mjs"
   }
 }
