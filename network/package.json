@@ -1,0 +1,20 @@
+{
+  "name": "ssng-socket-lab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "socket.io": "4.8.4",
+    "socket.io-client": "4.8.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "scripts": {
+    "build": "esbuild browser-entry.mjs --bundle --platform=browser --format=esm --target=es2022 --outfile=../public/socket-bundle.js",
+    "test": "node --test verify-socket.mjs"
+  }
+}

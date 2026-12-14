@@ -70,3 +70,15 @@ npm run lab
 ```
 
 Enter a loopback lab round, then click 新版 HUD（需构建）. It works only as an engineering HUD until a reviewed server map binding and real approved assets exist; no substitute geometry or character art is bundled. Voice/text/notes still use the existing lab panel. The optional scene/actor factory source also includes reviewed GLB skeletal-animation loading. Actual Vue/Three.js dependency installation, bundle, browser and WebGL checks remain pending. See docs/MOBILE_CLIENT.md.
+
+## Stage 10: optional Socket.IO realtime lab
+
+The existing authoritative Rooms/MatchSession domain can use Socket.IO for private state, movement and action acknowledgements, with the original HTTP/NDJSON path kept as fallback. The Vue HUD and legacy lab reuse the same connection. Install and build the optional package locally:
+
+```sh
+npm --prefix network install
+npm --prefix network run build
+npm run socket:lab
+```
+
+Optional native socket acceptance: `npm --prefix network test`. No public listener, no additional database or paid CI. Actual Socket.IO dependency installation/build/handshake acceptance is pending in the current environment. See docs/SOCKET_LAB.md.

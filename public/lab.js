@@ -8,6 +8,7 @@ const snapshots=new SnapshotBuffer(),input=new InputState();
 let lobby=null,stream=null,streamGeneration=0,lastFrameAt=0,commandBusy=false,lobbyBusy=false,pollBusy=false,selectedWire=-1,taskKey='',movePointer=null,lookPointer=null,moveOrigin=null,lookX=0,disposed=false,connected=false;
 const keys=new Set(),renderKeys=new Map();
 let monitorRecord=null;
+let activeSocket=null,socketFailedGeneration=0,replacedGeneration=0;
 let hudUnmount=null,hudOpening=false,hudAttempt=0;
 let voiceClient=null,voiceBusy=false,voiceAttempt=0,voiceClosing=null;
 const roleName={SOLDIER:'特种兵',IMPOSTOR:'内鬼',SPY:'双面间谍'};
@@ -39,10 +40,10 @@ async function api(path,body,{signal,timeout=3500}={}){
   return data;
 }
 function halt(){keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
-function closeStream(){const c=stream;stream=null;connected=false;c?.abort();}
-function resetState(){closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
+function closeStream(){const c=stream;stream=null;connected=false;const socket=activeSocket;activeSocket=null;c?.abort();socket?.close();}
+function resetState(){socketFailedGeneration=0;replacedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
 function accept(frame){
-  if(lobby?.lab&&frame.generation<lobby.lab.generation)return false;
+  if(lobby?.lab&&frame.generation<lobby.lab.generation||frame.generation===replacedGeneration)return false;
   const old=snapshots.latest,changed=snapshots.push(frame,performance.now());
   if(!changed)return false;
   lastFrameAt=performance.now();input.sync(frame);
@@ -50,7 +51,7 @@ function accept(frame){
   if(old&&(old.generation!==frame.generation||old.state.round.phase!==current.phase||old.state.round.self.alive!==current.self.alive))halt();
   if(current.phase!=='ACTION'||!current.self.alive||current.activeTask||current.activeDefuse||frame.state.passage?.inside)halt();
   if(!monitorVisible(frame,monitorRecord))monitorRecord=null;
-  connected=true;status('已连接');render();return true;
+  connected=true;status(activeSocket?.ready?'已连接 · Socket.IO':'已连接 · HTTP');render();return true;
 }
 async function fetchLobby(){
   if(lobbyBusy||disposed||document.hidden||!token)return;lobbyBusy=true;
@@ -60,24 +61,47 @@ async function fetchLobby(){
     if(!next.lab){notice('工程测试未启用，请返回房间');return;}
     if(lobby&&next.lab.generation!==lobby.lab.generation&&snapshots.latest?.generation!==next.lab.generation)resetState();
     lobby=next;
-    if(next.lab.active){if(!stream||streamGeneration!==next.lab.generation)void openStream(next.lab.generation);}
+    if(next.lab.active){if(next.lab.generation!==replacedGeneration&&(!stream||streamGeneration!==next.lab.generation))void openStream(next.lab.generation);}
     else if(snapshots.latest||stream)resetState();
     render();
   }catch(e){status('连接中断');if(e.status===401){resetState();lobby=null;}notice(e.message);render();}
   finally{lobbyBusy=false;}
 }
 async function pollState(){
-  if(pollBusy||disposed||document.hidden||!lobby?.lab?.active)return;pollBusy=true;
+  if(pollBusy||disposed||document.hidden||!lobby?.lab?.active||lobby.lab.generation===replacedGeneration)return;pollBusy=true;
   const generation=lobby.lab.generation;
   try{const frame=await api('lab/state');if(!disposed&&lobby?.lab?.active&&lobby.lab.generation===generation)accept(frame);}
   catch(e){if(e.code==='LAB_NOT_STARTED'||e.code==='LAB_GENERATION')void fetchLobby();else if(e.status===401){resetState();notice(e.message);}}
   finally{pollBusy=false;}
 }
 async function openStream(generation){
-  if(disposed||document.hidden||!token)return;closeStream();
-  const c=new AbortController();stream=c;streamGeneration=generation;let last=performance.now();
-  const watch=setInterval(()=>{if(performance.now()-last>3000)c.abort();},500);
+  if(disposed||document.hidden||!token||generation===replacedGeneration)return;closeStream();
+  const c=new AbortController();stream=c;streamGeneration=generation;let last=performance.now(),ownedSocket=null,socketAttempt=false,socketEndCode=null;
+  const watch=setInterval(()=>{if(stream!==c||c.signal.aborted)return;if(performance.now()-last>3000){if(socketAttempt){socketFailedGeneration=generation;if(ownedSocket)ownedSocket.close();else c.abort();}else c.abort();}},500);
   try{
+    if(lobby?.lab?.realtime&&socketFailedGeneration!==generation){
+      socketAttempt=true;
+      try{
+        const module=await import('/socket-bundle.js');
+        if(stream!==c||c.signal.aborted)return;
+        await new Promise(resolve=>{
+          const end=()=>{c.signal.removeEventListener('abort',end);resolve();};
+          c.signal.addEventListener('abort',end,{once:true});
+          ownedSocket=module.createLabSocket({token,generation,onFrame:frame=>{
+            if(stream!==c||c.signal.aborted)return;
+            last=performance.now();accept(frame);status('已连接 · Socket.IO');
+          },onClose:code=>{socketEndCode=code;if(stream===c&&code==='TRANSPORT_REPLACED'){replacedGeneration=generation;connected=false;halt();}end();}});
+          activeSocket=ownedSocket;
+        });
+      }catch{/* The optional bundle may be unavailable. */}
+      socketAttempt=false;if(activeSocket===ownedSocket)activeSocket=null;ownedSocket?.close();
+      if(stream!==c||c.signal.aborted)return;
+      if(socketEndCode==='TRANSPORT_REPLACED'){replacedGeneration=generation;return;}
+      // Never queue stale actions for a later reconnect. Keep the same
+      // generation but fall back to the authenticated HTTP transport.
+      socketFailedGeneration=generation;connected=false;halt();last=performance.now();
+      status('Socket.IO 中断，切换 HTTP');
+    }
     const r=await fetch('/api/lab/stream',{headers:{Authorization:'Bearer '+token},signal:c.signal,cache:'no-store'});
     if(!r.ok||!r.body||!r.headers.get('content-type')?.startsWith('application/x-ndjson'))throw Error('STREAM_UNAVAILABLE');
     const parser=new StreamParser(),reader=r.body.getReader();
@@ -86,11 +110,11 @@ async function openStream(generation){
       for(const f of parser.push(value)){
         last=performance.now();
         if(f.type==='state'&&f.state.generation===generation)accept(f.state);
-        if(f.type==='error')throw Error(f.code);
+        if(f.type==='error'){if(f.code==='TRANSPORT_REPLACED')replacedGeneration=generation;throw Error(f.code);}
       }
     }
   }catch{/* polling fallback */}
-  finally{clearInterval(watch);c.abort();if(stream===c){stream=null;connected=false;status('正在重连');void pollState();}}
+  finally{clearInterval(watch);c.abort();if(activeSocket===ownedSocket)activeSocket=null;ownedSocket?.close();if(stream===c){stream=null;connected=false;halt();if(replacedGeneration===generation){status('此会话已在其他连接打开');notice('请返回房间或刷新页面重新连接');}else{status('正在重连');void pollState();}}}
 }
 async function control(type){
   if(commandBusy||!lobby)return;commandBusy=true;render();
@@ -106,12 +130,12 @@ async function control(type){
 }
 async function action(message){
   const latest=snapshots.latest;
-  if(commandBusy||!latest||document.hidden||disposed)return;
+  if(commandBusy||!latest||document.hidden||disposed||!connected||latest.generation===replacedGeneration)return;
   commandBusy=true;
   const envelope={type:'LAB_ACTION',generation:latest.generation,seq:latest.lastSequence+1,message};
   try{
     let result;
-    try{result=await api('lab/command',envelope);}catch(e){if(e.status)throw e;result=await api('lab/command',envelope);}
+    try{result=activeSocket?.ready?await activeSocket.request('action',envelope):await api('lab/command',envelope);}catch(e){if(e.status||disposed||document.hidden||replacedGeneration===envelope.generation||lobby?.lab?.generation!==envelope.generation)throw e;result=await api('lab/command',envelope);}
     if(disposed||lobby?.lab?.generation!==envelope.generation)return;
     accept(result);
     if(message.type==='MONITOR'){const record=monitorSnapshot(result,result.ack);monitorRecord=monitorVisible(snapshots.latest,record)?record:null;}
@@ -145,7 +169,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])$('look-pa
 async function pump(){
   if(!movable())return;
   const packet=input.next();if(!packet)return;
-  try{await api('lab/input',packet,{timeout:1000});input.settle(packet);}
+  try{if(activeSocket?.ready)await activeSocket.request('input',packet,1000);else await api('lab/input',packet,{timeout:1000});input.settle(packet);}
   catch(e){input.settle(packet,{retry:!e.status||e.status===429});if(e.code==='LAB_GENERATION')void fetchLobby();if(!e.status){halt();connected=false;status('输入重连');}}
 }
 function taskStep(kind,s,act){
@@ -384,7 +408,7 @@ $('text-form').addEventListener('submit',e=>{e.preventDefault();const c=snapshot
 $('note-form').addEventListener('submit',e=>{e.preventDefault();const target=$('note-target').value;if(target)void action({type:'NOTE',target,text:$('note').value});});
 setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollState();if(voiceClient?.enabled)void voiceClient.refresh();}},1000);
 setInterval(()=>void pump(),67);
-setInterval(()=>{if(!document.hidden){if(performance.now()-lastFrameAt>1200&&snapshots.latest){connected=false;halt();status('正在重连');}render();}},100);
+setInterval(()=>{if(!document.hidden){if(performance.now()-lastFrameAt>1200&&snapshots.latest){connected=false;halt();status(snapshots.latest.generation===replacedGeneration?'此会话已在其他连接打开':'正在重连');}render();}},100);
 setInterval(()=>{const r=snapshots.latest?.state.round;if(!document.hidden&&connected&&!commandBusy&&r?.phase==='ACTION'&&r.activeDefuse&&Number.isFinite(r.activeDefuse.challenge.value))taskStep('defuse',r.activeDefuse,{type:'UPDATE'});},250);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();render();}else void fetchLobby();});
 window.addEventListener('blur',()=>{halt();void pump();});

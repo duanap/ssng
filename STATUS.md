@@ -1,24 +1,22 @@
-# SSNG engineering status: 2026-12-14 / stage 9
+# SSNG engineering status: 2026-12-14 / stage 10
 
-Development branch only. No substitute original map, generated visual references or original asset copies; no GitHub paid feature, GitHub Actions, merge or deployment. Formal START and production startup remain blocked.
+Development branch only. No substitute original map, generated visual reference, paid GitHub feature, GitHub Actions, merge or deployment. Formal START and production startup remain blocked.
 
 ## Implemented
 
-- Framework-independent mobile HUD model and semantic action resolver, generation / task session+sequence / meeting deadline fencing, freshness gate and per-seat skill projection.
-- Optional Vue MobileGame and six task panels integrated with the existing lab connection and input pump. Phone landscape-first source layout, separate move/look gestures, pitch clamp, task/meeting/result overlays, visible errors, voice status and stop control, cleanup on unmount/background/reset. Text/notes and initiating voice remain in existing lab panel. No second connection.
-- SceneFrame requires matching trusted REVIEWED_SCENE generation/map ID/manifest and asset digest, in addition to existing measured-map and asset validation. Current fixtures have no scene binding; they only show HUD + engineering coordinate telemetry. No map rendering enabled.
-- MotionTracker and locomotion selector, renderer animate hooks, WebGL context loss/restore handling; optional role-neutral reviewed GLB skeletal factory with clone, idle/walk AnimationMixer transitions, instance/shared resource cleanup. No approved actor model or actual GPU animation run.
-- Optional build:hud script and local-only assets; normal startup unchanged.
+- Optional Socket.IO 4.8.4 realtime server/client runtime, explicit --socket-lab startup, WebSocket-only loopback path, existing token/generation authentication and per-seat projections. No new room/role rule implementation. Standard HTTP/NDJSON startup remains dependency-free.
+- Server uses one authoritative room tick and both private transports; input/action event paths reuse existing Rooms.labInput and labCommand. Exact transactional receipt is shared with HTTP fallback. Same-token live subscription replacement, stale-generation fencing, bounded handshakes/messages, volatile snapshots and persistent backpressure termination.
+- Browser adapter waits for first frame, disables queued automatic reconnect, uses existing HUD connection, falls back to HTTP for the same generation when socket fails; no stale command replays, no reconnect loop after explicit subscription replacement. Old callbacks cannot close new socket. Normal release gate unchanged.
+- Optional native real-library integration verification script and startup documentation. No changes to original evidence or scene assets; Rapier remains pending.
 
 ## Verification
 
-Stage 8 declared 135 tests. Stage 9 adds 14: 7 HUD/scene gate, 3 movement/animation math, 3 room/HUD integration, 1 native HTTP asset gate. **149 declared cases**.
+Stage 9 declared 149 cases. Stage 10 adds 13 root cases (10 adapter tests, 3 room/transport integration) and 2 optional native real Socket.IO cases: **162 root cases, 164 including optional cases**, not 164 executed.
 
-- Native Node.js 22.16.0: **22/22 pass**, comprising 10 new logical cases plus 12 prior task/auxiliary cases. Twelve exact source/test blobs were reconstructed locally and verified by git hash-object against candidate tree:
-  client3d/game-model.mjs 18c8636d522ac05895f471d347765cb716b8ecf3; client3d/motion.mjs 66e93b11916a9548f9d4472f10baca2b6b4b273d; test/mobile-hud.test.mjs 8c2ca83985cc6559a7c4797c6e40e099015ab012; test/motion.test.mjs 796c90d690d28d87935c0982e47a612806053432; plus the eight exact stage-8 task/auxiliary blobs.
-- Three new room/HUD integration cases passed in connector JS against candidate source with deterministic crypto/clone stand-ins; they are not native HTTP/browser tests. Ten new logical tests also run there but not double-counted. New HTTP gate case written but not executed.
-- Source syntax/HTML ID contract checked. Direct GitHub clone fails DNS, npm cache empty; full native suite and dependency builds not run. No actual Vue mount, Three.js/WebGL, approved actor assets, phone or WebRTC verification. Total 25 distinct executed cases this round.
+- Native Node.js 22.16.0: **32/32 pass** in reconstructed subset: 10 new socket adapter tests using fake socket/room interfaces plus 22 prior real logic cases. New three exact Git blobs: src/socket-sessions.mjs ab9539b9e74205081d07c6384d02d90229b1efd2; network/client.mjs 796bc926caa05fa4cba232ed8a8167f079b04cd2; test/socket-sessions.test.mjs 8ef6b49b82547a6070b5990b73c79207c779b8f2. Prior stage-9 12 blobs preserved.
+- Connector JS: 3 new mixed-transport tests with actual Rooms/MatchSession and fake socket/response, plus 13 old realtime/lab/full-room regression cases pass. Deterministic crypto/clone substitutes used in connector. Ten socket logic cases also passed there but not double counted. **48 distinct executed cases** this round.
+- Actual native full repo, real Socket.IO worker/server/client handshake, optional dependency builds, browser/phone and actual WebGL/WebRTC remain unexecuted. Direct GitHub and npm DNS unavailable, npm cache empty. Two optional real-library cases are source only. No production throughput or latency claims.
 
 ## Remaining
 
-Original map measured geometry and medicine/archive/lab task mechanics still evidence-blocked, visual references paused. Formal host connection to approved map/actor assets, full browser build and integration, Rapier/Socket.IO, production speech/TURN, complete native HTTP suite, mobile performance and deployment remain pending. Existing loopback HUD uses the engineering NDJSON transport, not a final production network. See docs/MOBILE_CLIENT.md, docs/SCENE_PACKAGE.md, docs/VOICE_LAB.md.
+Original same-version measured geometry, the three missing task interactions, original policy evidence and asset review still outstanding; rendering paused. Formal 3D map and actors, Rapier integration, complete native suite, real Socket.IO bundle and WebSocket tests, WebRTC/TURN, mobile performance/acceptance and deployment pending. See docs/SOCKET_LAB.md, docs/MOBILE_CLIENT.md and docs/VOICE_LAB.md.

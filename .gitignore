@@ -11,3 +11,5 @@ public/voice-bundle.js
 client3d/dist/
 
 public/client-bundle.js
+
+public/socket-bundle.js

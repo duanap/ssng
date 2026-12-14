@@ -14,12 +14,13 @@ function nameOf(value) {
   return name;
 }
 export class Rooms {
-  #rooms = new Map(); #sessions = new Map(); #now; #labFactory; #mediaObserver=null;
+  #rooms = new Map(); #sessions = new Map(); #now; #labFactory; #mediaObserver=null; #socketEnabled=false;
   constructor({ now = Date.now, maxRooms = 100, offlineMs = 5000, hostTransferMs = 15000, graceMs = 90000, idleMs = 120000, labFactory = null } = {}) {
     requireThat(labFactory===null||typeof labFactory==='function','INVALID_LAB_FACTORY');this.#labFactory=labFactory;
     this.#now = now; this.maxRooms = maxRooms; this.offlineMs = offlineMs; this.hostTransferMs = hostTransferMs; this.graceMs = graceMs; this.idleMs = idleMs;
   }
   get labEnabled(){return this.#labFactory!==null;}
+  setSocketEnabled(enabled){requireThat(typeof enabled==='boolean'&&(!enabled||this.labEnabled),'INVALID_SOCKET_MODE');this.#socketEnabled=enabled;}
   setMediaObserver(observer){
     requireThat(observer===null||typeof observer==='function','INVALID_MEDIA_OBSERVER');
     this.#mediaObserver=observer;this.#notifyMedia();
@@ -86,7 +87,7 @@ export class Rooms {
     return { code: room.code, version: room.version, phase: 'LOBBY', host: room.host,
       self: {id: player.id, preference: player.preference},
       players: [...room.players.values()].map(p => ({id:p.id, name:p.name, ready:p.ready, connected:p.connected})),
-      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation,voice:!!this.#mediaObserver,suite:room.suite}}:{}) };
+      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation,voice:!!this.#mediaObserver,realtime:this.#socketEnabled,suite:room.suite}}:{}) };
   }
   state(token) { const {room, player} = this.#auth(token); return this.#view(room, player); }
   command(token, command){try{return this.#command(token,command);}finally{this.#notifyMedia();}}

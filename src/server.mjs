@@ -7,6 +7,7 @@ import { releaseGate } from './rules.mjs';
 import { RoomStreams } from './room-stream.mjs';
 import { createFixtureMatch } from './lab-fixture.mjs';
 import {LabStreams} from './lab-stream.mjs';
+import {SocketSessions} from './socket-sessions.mjs';
 const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/stream.js',['stream.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
 const labAssets=new Map([['/lab',['lab.html','text/html; charset=utf-8']],['/lab.js',['lab.js','text/javascript; charset=utf-8']],['/lab-client.js',['lab-client.js','text/javascript; charset=utf-8']],['/task-controls.js',['task-controls.js','text/javascript; charset=utf-8']],['/aux-controls.js',['aux-controls.js','text/javascript; charset=utf-8']],['/lab.css',['lab.css','text/css; charset=utf-8']],['/client-hud.css',['client-hud.css','text/css; charset=utf-8']],['/client-bundle.js',['client-bundle.js','text/javascript; charset=utf-8']]]);
 const isLocal=req=>['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/.test(req.headers.host??'')&&!req.headers.forwarded&&!req.headers['x-forwarded-for']&&!req.headers['x-forwarded-host'];
@@ -23,9 +24,12 @@ async function readJson(req,maxBytes=4096) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new RoomError('INVALID_JSON');
   return data;
 }
-export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, voiceHub=null } = {}) {
+export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, voiceHub=null, attachRealtime=null } = {}) {
   if(voiceHub){if(!rooms.labEnabled)throw Error('VOICE_REQUIRES_LAB');rooms.setMediaObserver(policies=>voiceHub.sync(policies));}
+  if(attachRealtime&&(!rooms.labEnabled||typeof attachRealtime!=='function'))throw Error('SOCKET_REQUIRES_LAB');
   const limits = new Map(), streams=new RoomStreams(rooms,{now}),labStreams=new LabStreams(rooms);
+  const sockets=attachRealtime?new SocketSessions(rooms,{now,onOpen:token=>labStreams.closeToken(token)}):null;
+  rooms.setSocketEnabled(!!sockets);
   const server = createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store'); res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer'); res.setHeader('X-Frame-Options','DENY');
@@ -50,7 +54,7 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, 
             try{return json(res,200,await voiceHub.request(context,body));}
             catch(err){throw new RoomError(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message)?err.message:'VOICE_UNAVAILABLE',409);}
           }
-          if(req.method==='GET'&&path==='/api/lab/stream')return labStreams.open(bearer(req),res);
+          if(req.method==='GET'&&path==='/api/lab/stream')return labStreams.open(bearer(req),res,{onOpen:token=>sockets?.closeToken(token)});
           if(req.method==='POST'&&path==='/api/lab/input')return json(res,200,rooms.labInput(bearer(req),await readJson(req)));
           if(req.method==='GET'&&path==='/api/lab/state')return json(res,200,rooms.labState(bearer(req)));
           if(req.method==='POST'&&path==='/api/lab/command'){
@@ -68,7 +72,7 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, 
         }
         throw new RoomError('NOT_FOUND',404);
       }
-      const asset=assets.get(path)??(rooms.labEnabled&&isLocal(req)?(path==='/voice-bundle.js'&&voiceHub?['voice-bundle.js','text/javascript; charset=utf-8']:labAssets.get(path)):undefined);
+      const asset=assets.get(path)??(rooms.labEnabled&&isLocal(req)?(path==='/voice-bundle.js'&&voiceHub?['voice-bundle.js','text/javascript; charset=utf-8']:path==='/socket-bundle.js'&&sockets?['socket-bundle.js','text/javascript; charset=utf-8']:labAssets.get(path)):undefined);
       if(req.method!=='GET'||!asset) throw new RoomError('NOT_FOUND',404);
       let bytes;try{bytes=await readFile(resolve(publicDir,asset[0]));}catch(err){if(err.code==='ENOENT')throw new RoomError('NOT_FOUND',404);throw err;}
       res.writeHead(200,{'Content-Type':asset[1]});res.end(bytes);
@@ -77,10 +81,11 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now, 
       else if(!res.writableEnded) res.destroy();
     }
   });
+  const realtime=attachRealtime?attachRealtime(server,sockets,req=>isLocal(req)&&(!req.headers.origin||req.headers.origin===(allowedOrigin??'http://'+req.headers.host))):null;
   server.requestTimeout=10000; server.headersTimeout=5000; server.maxHeadersCount=40;
   const sweep=setInterval(()=>{rooms.sweep();streams.refresh();const window=Math.floor(now()/10000); for(const [key,value] of limits) if(value.window<window-1) limits.delete(key);},1000);
-  const labTick=rooms.labEnabled?setInterval(()=>labStreams.refresh(),50):null;labTick?.unref();
-  sweep.unref();const close=server.close.bind(server);server.close=(callback)=>{streams.closeAll();labStreams.closeAll();if(voiceHub){rooms.setMediaObserver(null);voiceHub.close();}return close(callback);};
+  const labTick=rooms.labEnabled?setInterval(()=>{rooms.tickLabs();labStreams.refresh({tick:false});sockets?.refresh();},50):null;labTick?.unref();
+  sweep.unref();const close=server.close.bind(server);server.close=(callback)=>{streams.closeAll();labStreams.closeAll();sockets?.close();realtime?.close();rooms.setSocketEnabled(false);if(voiceHub){rooms.setMediaObserver(null);voiceHub.close();}return close(callback);};
   server.once('close',()=>{clearInterval(sweep);if(labTick)clearInterval(labTick);});
   return server;
 }
@@ -90,12 +95,15 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   if(!Number.isInteger(port)||port<1||port>65535) throw new Error('Invalid PORT');
   if(process.env.NODE_ENV==='production') throw new Error('Replica release gate is closed');
   const voice=process.argv.includes('--voice-lab');
-  const lab=voice||process.env.SSNG_LAB==='1'||process.argv.includes('--lab');
+  const socket=process.argv.includes('--socket-lab');
+  const lab=voice||socket||process.env.SSNG_LAB==='1'||process.argv.includes('--lab');
   if(lab&&!['127.0.0.1','::1'].includes(host))throw new Error('Engineering lab requires loopback binding');
   const rooms=new Rooms({labFactory:lab?createFixtureMatch:null});
   if(voice){try{await readFile(resolve(publicDir,'voice-bundle.js'));}catch{throw Error('Build the media client first: npm --prefix media run build');}}
+  if(socket){try{await readFile(resolve(publicDir,'socket-bundle.js'));}catch{throw Error('Build the network client first: npm --prefix network run build');}}
+  const attachRealtime=socket?(await import('../network/runtime.mjs')).attachSocketIO:null;
   const runtime=voice?await (await import('../media/runtime.mjs')).createMediaRuntime():null;
-  const app=createApp({rooms,voiceHub:runtime?.hub??null,allowedOrigin:process.env.ALLOWED_ORIGIN});
+  const app=createApp({rooms,voiceHub:runtime?.hub??null,allowedOrigin:process.env.ALLOWED_ORIGIN,attachRealtime});
   if(runtime){app.once('close',()=>runtime.close());runtime.onFailure(()=>app.close());}
   app.listen(port,host,()=>console.log('SSNG '+(lab?'engineering lab (synthetic fixture, not original game)':'foundation')+' listening at http://'+host+':'+port));
 }
