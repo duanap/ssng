@@ -50,7 +50,7 @@ test('host transfer and grace expiry occur at exact monotonic lease boundaries',
  f.advance(1);assert.equal(f.rooms.state(a.all[1].token).host,guestId);
  f.advance(799);assert.deepEqual(f.rooms.metrics(),{rooms:1,sessions:2});
  f.advance(1);f.rooms.sweep();assert.deepEqual(f.rooms.metrics(),{rooms:1,sessions:1});
- f.advance(200);assert.throws(()=>a.lobby(),e=>e.code==='SESSION_EXPIRED'&&e.status===401);
+ f.advance(200);assert.throws(()=>f.rooms.state(a.all[1].token),e=>e.code==='SESSION_EXPIRED'&&e.status===401);
  assert.deepEqual(f.rooms.metrics(),{rooms:0,sessions:0});
 });
 test('idle room expiry is enforced at the exact idle deadline even before grace expiry',()=>{
