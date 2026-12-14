@@ -255,3 +255,17 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Stage 42 replica evidence ledger: 5/5 focused connector tests against actual `src/replica-evidence.mjs` and `src/rules.mjs`. Confirms R01–R21/G0–G5 completeness, required evidence on VERIFIED/PASSED transitions, source ID validation, and agreement with runtime release blockers.
 - Root package advanced to 0.38.0-dev. npm 10.9.2 generated the new dependency-free root lock offline; `npm ci --ignore-scripts --offline --no-audit --no-fund` passed in the isolated fixture. Git blob hash for the committed package-lock is `78839e7a670878a91ac91745ea189216f737b32b`.
 - New top-level tests since stage 39: two generic collision tests and five replica-evidence tests. Declared totals are now 348 root / 351 including optional packages. This remains a count, not a full-suite pass result.
+
+
+# SSNG engineering status: 2026-12-14 / stages 43 and 45
+
+## Stage 43: offline evidence package intake
+
+- Added `src/evidence-package.mjs`, `tools/verify-evidence-package.mjs` and `docs/EVIDENCE_PACKAGE.md`. A package has a fixed manifest and flat artifacts directory. The verifier hashes actual file bytes in 1 MiB chunks, checks declared byte count, extension/media mapping and basic media signatures, validates source/rule/gate references and baseline relation, and rejects symlink files/directories, unsafe paths, duplicate hashes, unlisted files and concurrent file changes.
+- Limits: 512 artifacts, 8 GB total, 2 GB per video, 100 MB per image/PDF, 20 MB per text file. No user evidence was supplied or added to the repository. The tool does not review media content or authorize a release.
+
+## Stage 45: nine-task evidence coverage
+
+- Added `src/task-evidence.mjs` with nine categories (eight ordinary plus BOMB_DEFUSE) and six evidence behaviors (START, CORRECT_ACTION, INCORRECT_ACTION, COMPLETE, INTERRUPT, TIMEOUT).
+- Video observation offsets are checked against duration; screenshots use offset zero. Coverage labels are MISSING, CROSS_VERSION_REFERENCE_ONLY, UNKNOWN_VERSION_ONLY, INDEXED_PENDING_HUMAN_REVIEW or PARTIAL_PENDING_HUMAN_REVIEW. The tool never returns a verified task count; reviewedTasks remains zero.
+- Added tests for tampering, version mismatch, path traversal, symlink, unlisted files, observation timestamp bounds and pending-review semantics. Native suite execution remains pending a complete checkout.

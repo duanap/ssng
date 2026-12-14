@@ -79,3 +79,8 @@ d65e99e877fa43e74e11d7269138b20a792e6a32 test/exile-display.test.mjs
 - 配置药品、重启实验各自开始、操作、错误、完成及中断过程的原版录像或可靠图文教程。
 - 原版规则与地图核验后，再制作独立或合法授权的场景 GLB、身份中立角色 GLB 和实际动画；不要直接使用原游戏专有资源。
 - G1–G5 保持关闭，用户此前暂停的视觉参考图不生成。
+
+
+## Stage 43–45：原版证据包与九类任务行为索引
+
+地图/任务资料可整理为离线证据包，格式见 `docs/EVIDENCE_PACKAGE.md`，执行 `npm run evidence:verify -- <package-dir>`。工具检查真实文件的媒体签名、大小和 SHA-256，并拒绝符号链接、路径穿越、未列入清单文件和版本标记不一致。任务录像可按时间点标注 START、CORRECT_ACTION、INCORRECT_ACTION、COMPLETE、INTERRUPT、TIMEOUT。自动报告只显示 INDEXED_PENDING_HUMAN_REVIEW，不会自动关闭 G3。

@@ -96,3 +96,8 @@ Workspace/link package entries are rejected rather than silently skipped; option
 ## Stage 42：规则与门禁证据台账
 
 `npm run replica:readiness` 在地图覆盖报告后追加 R01–R21/G0–G5 证据台账。该工具校验条目完整、来源引用有效；没有带 SHA-256 的审核证据和测试引用时，不允许规则变为 VERIFIED，也不允许门禁变为 PASSED。台账结构健康与游戏可发布是两个不同结果。
+
+
+## Stage 43/45：证据包与任务覆盖
+
+`evidence:verify` 对离线资料包执行安全路径、媒体签名、真实 SHA-256、字节数、版本关系及引用 ID 校验；输出 R/G/task coverage，但永远保持 contentReviewed=false、releaseAllowed=false、productionAllowed=false。九类任务分别需要 START、CORRECT_ACTION、INCORRECT_ACTION、COMPLETE、INTERRUPT、TIMEOUT 六类观察。跨版本和未知版本资料不计入目标基线。
