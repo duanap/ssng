@@ -101,3 +101,9 @@ Workspace/link package entries are rejected rather than silently skipped; option
 ## Stage 43/45：证据包与任务覆盖
 
 `evidence:verify` 对离线资料包执行安全路径、媒体签名、真实 SHA-256、字节数、版本关系及引用 ID 校验；输出 R/G/task coverage，但永远保持 contentReviewed=false、releaseAllowed=false、productionAllowed=false。九类任务分别需要 START、CORRECT_ACTION、INCORRECT_ACTION、COMPLETE、INTERRUPT、TIMEOUT 六类观察。跨版本和未知版本资料不计入目标基线。
+
+
+## Stage 44/46：拓扑报告与房间 HTTP 合同
+
+- `map:topology` 输出八房间路由邻接、任务分布、出生/会议席位分布和通道图分量；候选房间连通性改为 BFS 校验。所有结果标记 STRUCTURAL_ONLY。
+- `test:native-http` 增加 createApp 房间合同：创建/加入、独立 bearer、未授权拒绝、跨 Origin 拒绝、非房主启动拒绝，以及房主 START 被 REPLICA_NOT_VERIFIED 门禁阻止。

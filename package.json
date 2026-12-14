@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.39.0-dev",
+  "version": "0.40.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,7 @@
     "socket:lab": "node src/server.mjs --socket-lab",
     "physics:check": "npm --prefix physics test",
     "map:inspect": "node tools/inspect-collision.mjs",
-    "test:native-http": "node --test test/native-http-regression.test.mjs test/lab-http.test.mjs",
+    "test:native-http": "node --test test/native-http-regression.test.mjs test/lab-http.test.mjs test/http-room-contract.test.mjs",
     "test:voice-control": "node --test test/voice-lifecycle.test.mjs test/voice-hub.test.mjs test/voice-sfu.test.mjs test/voice-client.test.mjs test/voice-http.test.mjs test/voice-room.test.mjs test/communication.test.mjs",
     "test:lobby": "node --test test/lobby-replacement.test.mjs test/stream.test.mjs",
     "test:exile": "node --test test/exile-mode.test.mjs test/exile-display.test.mjs test/exile-http.test.mjs",
@@ -32,11 +32,12 @@
     "check:source": "node tools/check-source.mjs",
     "test:delivery-tools": "node --test test/source-check.test.mjs test/delivery-runner.test.mjs",
     "replica:readiness": "node tools/replica-readiness.mjs && node tools/verify-replica-evidence.mjs",
-    "test:replica": "node --test test/replica-readiness.test.mjs test/replica-evidence.test.mjs test/evidence-package.test.mjs test/task-evidence.test.mjs test/lab-task-suite.test.mjs test/task-mechanics.test.mjs",
+    "test:replica": "node --test test/replica-readiness.test.mjs test/replica-evidence.test.mjs test/evidence-package.test.mjs test/task-evidence.test.mjs test/lab-task-suite.test.mjs test/task-mechanics.test.mjs test/scene-bundle.test.mjs",
     "test:stream-leases": "node --test test/stream-leases.test.mjs test/lab-realtime.test.mjs test/socket-room.test.mjs test/room-runtime.test.mjs",
     "test:server-hardening": "node --test test/rate-limit-buckets.test.mjs test/request-body.test.mjs test/server-hardening.test.mjs test/native-http-regression.test.mjs",
     "test:voice-policy-snapshots": "node --test test/voice-hub.test.mjs test/voice-sfu.test.mjs test/voice-http.test.mjs",
     "replica:evidence": "node tools/verify-replica-evidence.mjs",
-    "evidence:verify": "node tools/verify-evidence-package.mjs"
+    "evidence:verify": "node tools/verify-evidence-package.mjs",
+    "map:topology": "node tools/audit-map-topology.mjs"
   }
 }

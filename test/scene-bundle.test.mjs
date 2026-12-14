@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {auditSceneBundle,readReviewedSceneBundle,inspectActorGlb} from '../client3d/scene-bundle.mjs';
 import {inspectGlb,readReviewedMap} from '../client3d/scene-package.mjs';
+import {auditSceneTopology} from '../src/scene-topology.mjs';
 const encode=v=>Buffer.from(JSON.stringify(v));
 const digest=b=>createHash('sha256').update(b).digest('hex');
 function glb(doc){
@@ -77,4 +78,16 @@ test('offline CLI accepts local files and refuses path traversal or symbolic lin
 test('active scene must reference its mesh; unused nodes cannot satisfy the intake',async()=>{
  const f=fixture(),a=actorDoc();a.scenes=[{nodes:[1]}];assert.throws(()=>inspectActorGlb(glb(a),clips),/ACTOR_SKIN_REQUIRED/);
  const empty=glb({asset:{version:'2.0'},scenes:[{nodes:[]}],nodes:[{mesh:0}],meshes:[{primitives:[{}]}]});f.glbBytes=empty;f.manifestBytes=encode(mapCandidate(empty));await assert.rejects(auditSceneBundle(f),/EMPTY_GLB_SCENE/);
+});
+
+test('candidate topology report enumerates routes, task distribution and passage components without approval',()=>{
+ const m=mapCandidate(glb({asset:{version:'2.0'},scenes:[{}]})),r=auditSceneTopology(m);
+ assert.equal(r.kind,'SCENE_TOPOLOGY_AUDIT');assert.equal(r.rooms.count,8);assert.equal(r.rooms.connected,true);
+ assert.equal(r.rooms.routeCount,7);assert.equal(r.tasks.count,8);assert.equal(r.spawns.count,10);assert.equal(r.meetingSeats.count,10);
+ assert.equal(r.passages.weakComponents.length,1);assert.equal(r.originalAlignmentVerified,false);assert.equal(r.productionAllowed,false);
+});
+test('disconnected room route graph is rejected rather than reported as a complete map',()=>{
+ const m=mapCandidate(glb({asset:{version:'2.0'},scenes:[{}]}));
+ m.paths[6]={from:'HALL',to:'MED',points:[{x:2,z:3},{x:10,z:3}],evidence:['walk']};
+ assert.throws(()=>auditSceneTopology(m),/DISCONNECTED_ROOMS/);
 });

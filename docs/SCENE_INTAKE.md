@@ -84,3 +84,8 @@ d65e99e877fa43e74e11d7269138b20a792e6a32 test/exile-display.test.mjs
 ## Stage 43–45：原版证据包与九类任务行为索引
 
 地图/任务资料可整理为离线证据包，格式见 `docs/EVIDENCE_PACKAGE.md`，执行 `npm run evidence:verify -- <package-dir>`。工具检查真实文件的媒体签名、大小和 SHA-256，并拒绝符号链接、路径穿越、未列入清单文件和版本标记不一致。任务录像可按时间点标注 START、CORRECT_ACTION、INCORRECT_ACTION、COMPLETE、INTERRUPT、TIMEOUT。自动报告只显示 INDEXED_PENDING_HUMAN_REVIEW，不会自动关闭 G3。
+
+
+## Stage 44：地图拓扑清单
+
+`npm run map:topology -- <candidate-dir>` 读取目录中的 map.json，输出房间路由邻接、任务类型分布、出生点与会议席位分布、墙体数量和通道弱连通分量。校验器对八房间路由使用 BFS 检查从 HALL 出发的连通性。报告仅是候选结构审核，不验证真实门洞、米制比例、原版通行性或视线遮挡。

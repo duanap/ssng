@@ -269,3 +269,17 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Added `src/task-evidence.mjs` with nine categories (eight ordinary plus BOMB_DEFUSE) and six evidence behaviors (START, CORRECT_ACTION, INCORRECT_ACTION, COMPLETE, INTERRUPT, TIMEOUT).
 - Video observation offsets are checked against duration; screenshots use offset zero. Coverage labels are MISSING, CROSS_VERSION_REFERENCE_ONLY, UNKNOWN_VERSION_ONLY, INDEXED_PENDING_HUMAN_REVIEW or PARTIAL_PENDING_HUMAN_REVIEW. The tool never returns a verified task count; reviewedTasks remains zero.
 - Added tests for tampering, version mismatch, path traversal, symlink, unlisted files, observation timestamp bounds and pending-review semantics. Native suite execution remains pending a complete checkout.
+
+
+# SSNG engineering status: 2026-12-14 / stages 44 and 46
+
+## Stage 44: map topology audit
+
+- Added `src/scene-topology.mjs` and `tools/audit-map-topology.mjs`. The CLI reads a local map.json with a no-follow file handle and stable-file check, then reuses `validateSceneCandidate`.
+- Reports room route adjacency, task distribution by room, spawn and meeting-seat distribution, wall count and weak passage graph components. Room connectivity now uses breadth-first search from HALL rather than eight fixed passes over route edges.
+- Added valid-topology and disconnected-route tests. No real map coordinates or original door assumptions were added.
+
+## Stage 46: native HTTP room contract
+
+- Added `test/http-room-contract.test.mjs` to exercise the actual createApp/Rooms HTTP path for room create/join, unique bearer credentials, unauthenticated state rejection, Origin rejection, non-host START rejection, and the explicit REPLICA_NOT_VERIFIED host start gate.
+- Included in `test:native-http`. The new native tests are committed but have not run in a complete checkout in this session.

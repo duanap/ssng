@@ -51,7 +51,10 @@ export function validateSceneCandidate(m){
  requireValue(uniquePoints(m.tasks,8)&&m.tasks.every(p=>kinds.includes(p.type))&&kinds.every(type=>m.tasks.some(p=>p.type===type)),"INVALID_TASK_POINTS");
  requireValue(uniquePoints(m.emergencies,2)&&uniquePoints(m.spawns,10)&&m.spawns.length===10&&uniquePoints(m.meetingSeats,10)&&m.meetingSeats.length===10&&validPoint(m.hallButton)&&m.hallButton.room==="HALL"&&validPoint(m.monitor)&&m.monitor.room==="MONITOR","INVALID_SPECIAL_POINTS");
  requireValue(Array.isArray(m.paths)&&m.paths.length>=7&&m.paths.length<=128&&m.paths.every(p=>rooms.has(p.from)&&rooms.has(p.to)&&p.from!==p.to&&Array.isArray(p.points)&&p.points.length>=2&&p.points.length<=256&&p.points.every(walkable)&&polygonContains(p.points[0],rooms.get(p.from).polygon)&&polygonContains(p.points.at(-1),rooms.get(p.to).polygon)&&p.points.slice(1).every((q,i)=>!expanded.some(w=>intersects(p.points[i],q,w)))&&cited(p.evidence,"WALKTHROUGH")),"INVALID_WALK_PATHS");
- const seen=new Set(["HALL"]);for(let i=0;i<8;i++)for(const p of m.paths)if(seen.has(p.from)||seen.has(p.to)){seen.add(p.from);seen.add(p.to);}
+ const adjacency=new Map(ids.map(id=>[id,new Set()]));
+ for(const p of m.paths){adjacency.get(p.from).add(p.to);adjacency.get(p.to).add(p.from);}
+ const seen=new Set(["HALL"]),queue=["HALL"];
+ while(queue.length){const current=queue.shift();for(const next of adjacency.get(current))if(!seen.has(next)){seen.add(next);queue.push(next);}}
  requireValue(seen.size===8,"DISCONNECTED_ROOMS");
  requireValue(uniquePoints(m.passages?.nodes,2)&&Array.isArray(m.passages.links)&&m.passages.links.length>0&&m.passages.links.length<=128,"INVALID_PASSAGES");
  const nodes=new Set(m.passages.nodes.map(p=>p.id)),links=new Set();
