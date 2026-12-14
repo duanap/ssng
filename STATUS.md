@@ -364,3 +364,11 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - VoiceHub tests cover router object reuse across rooms and two pending-join/leave races. Not executed against a real mediasoup installation.
 - Meeting and room lease tests are deterministic and use injected time; not executed in native Node.
 - Package and lock versions both read 0.42.0-dev. No third-party dependency was added and no optional package lock was fabricated.
+
+
+## Focused runtime checks after stage 54
+
+- Node.js 22.16.0 strict TextDecoder behavior: 3/3 malformed UTF-8/truncated sequence/BOM cases rejected as expected. This validates the runtime decoder semantics, not the complete readJson HTTP suite.
+- Actual Meeting module executed in the connector runtime across the new 2–10 voter matrix: 9/9 passed, including private vote views, vote changes, no early close and exact deadline.
+- Actual VoiceHub module executed with a lightweight VoiceSfu test double: 2/2 lifecycle scenarios passed (cross-room router object reuse rejected without closing the active router; one seat leaving during shared initialization does not revoke its peer and can rejoin).
+- Full Node test runner, real mediasoup SFU and HTTP keep-alive integration remain unexecuted; do not count these focused checks as native suite passes.
