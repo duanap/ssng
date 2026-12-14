@@ -50,7 +50,13 @@ function solve(f,p,task,{retry=false}={}){
   assert.deepEqual(f.send(p,body).ack,s);
  }
  if(task.type==='WIRE')for(let i=0;i<3;i++)step({type:'CONNECT',left:i,right:s.challenge.right.indexOf(s.challenge.left[i])});
- else if(task.type==='PASSWORD'){for(const digit of s.challenge.clues.map(c=>c.slice(-1)))step({type:'DIGIT',index:s.challenge.digits.indexOf(digit)});step({type:'CONFIRM'});}
+ else if(task.type==='PASSWORD'){
+  const middle=s.challenge.clues[0].match(/^中间位是 ([0-9])$/)?.[1],ascending=s.challenge.clues[1]==='首位小于末位';
+  const outer=s.challenge.digits.filter(d=>d!==middle).sort((x,y)=>Number(x)-Number(y));
+  const answer=ascending?[outer[0],middle,outer[1]]:[outer[1],middle,outer[0]];
+  for(const digit of answer)step({type:'DIGIT',index:s.challenge.digits.indexOf(digit)});
+  step({type:'CONFIRM'});
+ }
  else if(task.type==='PIPE'){const solution=[12,0,0,3,10,12,0,0,3];for(let i=0;i<9&&!s.done;i++)for(let j=0;j<4&&!s.done&&s.challenge.grid[i]!==solution[i];j++)step({type:'ROTATE',index:i});}
  else if(task.type==='BUG_SEARCH'){for(const object of [...s.challenge.objects]){step({type:'SEARCH',object});if(s.done)break;}}
  else if(task.type==='MOTOR'){for(let i=0;i<3;i++){const c=s.challenge,r=c.rings[i],phase=((r.direction*(r.target-r.offset))%1+1)%1,min=f.now()+100;let at=c.start+phase*r.periodMs;if(at<min)at+=Math.ceil((min-at)/r.periodMs)*r.periodMs;step({type:'STOP',ring:i},Math.ceil(at));}}
@@ -148,4 +154,35 @@ test('ten-seat reconnect preserves challenge; expiry aborts only its generation 
  for(const q of f.all.slice(1))f.rooms.command(q.token,{type:'READY',value:true});
  const next=f.rooms.labCommand(f.all[1].token,{type:'LAB_START',generation:l.lab.generation});assert.equal(next.generation,g+2);
  assert.equal(f.state(p).state.round.activeTask,null);assert.equal(f.state(p).lastSequence,0);
+});
+
+test('ten-seat task sessions and meeting ballots are private to each authenticated seat',()=>{
+ const f=fixture({random:seeded(919)}),g=f.start({suite:'FULL'}).generation;
+ const frames=audit(f,{generation:g,phase:'ACTION'});
+ const ownerIndex=frames.findIndex(v=>v.state.round.self.role==='SOLDIER'),owner=f.all[ownerIndex];
+ const task=frames[ownerIndex].state.round.tasks[0],session=f.act(owner,{type:'BEGIN_TASK',taskId:task.id}).ack;
+ const privateFrames=f.all.map(p=>f.state(p));
+ for(const [i,view] of privateFrames.entries()){
+  const round=view.state.round;
+  assert.deepEqual(round.tasks.map(x=>x.id).filter(id=>!frames[i].state.round.tasks.some(t=>t.id===id)),[]);
+  if(i===ownerIndex)assert.equal(round.activeTask.sessionId,session.sessionId);
+  else{assert.equal(round.activeTask,null);assert.ok(!JSON.stringify(view).includes(session.sessionId));}
+ }
+ const living=f.all.filter(p=>f.state(p).state.round.self.alive);
+ const caller=living.find(p=>p!==owner&&f.state(p).state.nearby?.hall);assert.ok(caller);
+ f.act(caller,{type:'MEET',kind:'HALL'});f.advance(living.length*3000);
+ const meeting=f.state(caller).state.round.meeting;assert.equal(meeting.phase,'VOTE');
+ assert.equal(f.state(owner).state.round.activeTask,null);
+ for(const p of living){
+  const ballot=f.state(p).state.round.meeting;
+  assert.equal(ballot.voted,false);assert.equal(ballot.ownVote,null);assert.ok(!Object.hasOwn(ballot,'votes'));
+ }
+ const target=living.find(p=>p!==caller);
+ f.act(caller,{type:'VOTE',target:identity(target),voteDeadline:meeting.deadline});
+ for(const p of living){
+  const ballot=f.state(p).state.round.meeting;
+  assert.equal(ballot.voted,p===caller);
+  assert.equal(ballot.ownVote,p===caller?identity(target):null);
+  assert.ok(!Object.hasOwn(ballot,'votes'));
+ }
 });
