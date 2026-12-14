@@ -41,3 +41,21 @@ test('native HTTP: wrong-seat projection returns 503 without leaking data, other
 test('summary only recognizes current neutral termination and refuses unknown reasons',()=>{
  const l={active:false,generation:3,lastEnd:{generation:2,reason:'PLAYER_LEFT'}};assert.ok(lastLabEndMessage(l));for(const v of [null,{...l,active:true},{...l,generation:4},{...l,lastEnd:{generation:2,reason:'__proto__'}},{...l,lastEnd:null}])assert.equal(lastLabEndMessage(v),'');
 });
+
+test('host transfer and grace expiry occur at exact monotonic lease boundaries',()=>{
+ const f=fixture(),a=f.make(2),hostId=a.a.state.self.id,guestId=a.all[1].state.self.id;
+ f.advance(99);assert.equal(a.lobby().host,hostId);
+ f.advance(1);assert.equal(a.lobby().host,hostId);
+ f.advance(99);assert.equal(a.lobby().host,hostId);
+ f.advance(1);assert.equal(a.lobby().host,guestId);
+ f.advance(799);assert.equal(a.lobby().host,guestId);
+ f.advance(1);assert.throws(()=>a.lobby(),e=>e.code==='SESSION_EXPIRED'&&e.status===401);
+ assert.deepEqual(f.rooms.metrics(),{rooms:0,sessions:0});
+});
+test('idle room expiry is enforced at the exact idle deadline even before grace expiry',()=>{
+ let now=0;const rooms=new Rooms({now:()=>now,offlineMs:500,hostTransferMs:1000,graceMs:5000,idleMs:1500});
+ const a=rooms.create('Host');now=1499;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
+ now=2999;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
+ now=4499;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
+ now=5999;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
+});
