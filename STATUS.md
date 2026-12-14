@@ -1,25 +1,25 @@
-# SSNG engineering status: 2026-12-14 / stage 2
+# SSNG engineering status: 2026-12-14 / stage 3
 
-This is a development branch, not a released replica. Public START still rejects gameplay; production startup is disabled. No visual rendering, invented original map, deployment, paid GitHub feature or GitHub Actions was added.
+This remains an engineering development branch. The public START route and production startup are blocked. No visual rendering, original-map substitute, deployment, paid GitHub feature or GitHub Actions was added.
 
-## Implemented and verified
+## Baseline
 
-- Prior foundation: 10-seat rooms, invite codes, private preference, host transfer, reconnect/expiration and authoritative HTTP commands.
-- `src/room-stream.mjs`, `public/stream.js`, `public/app.js`: authenticated NDJSON lobby snapshots, heartbeat, bounded backpressure, replacement of duplicate streams, revision ordering, retry/poll fallback and page visibility lifecycle. This is a temporary lobby transport, not the final realtime 3D position protocol. Bearer tokens remain in request headers; private views are separate per session.
-- `src/meeting.mjs`: sequential speech and voting deadlines, private ballots, abstention, configurable vote changes/self-vote/early close and caller-supplied result policy. No original voting policy is asserted by this module.
-- `src/tasks.mjs`: server-issued task sessions, ownership and eligibility checks, expiry/cancellation, sequence validation, idempotent retries and counted/fake task separation; generic 3x3 pipe rotation and reciprocal connectivity with caller-supplied puzzle layouts. Client success claims never complete a task.
-- `src/round.mjs`: isolated standard-mode engine with supplied roster, policy and geometry eligibility callbacks. It exercises action, elimination, report/meeting, vote/exile, task completion and terminal outcomes with explicit policy; meeting time is excluded from action time. It is not wired to START and does not include the complete historical skill set, bomb/smoke integration, spy/inspection or 3D geometry.
-- `src/map-reference.mjs`: rejects geometry/production claims in the screenshot-reference data; eight room labels, seven observed route links and two unresolved interior branches. It is not a navigation graph or a collision map.
-- `docs/research/2021-baseline.md`: archival version and event evidence; unresolved original-version questions remain unresolved.
+Stage 2 commit `0ea2713` reports 30 passing Node tests. It implemented the lobby, authenticated NDJSON updates, private task sessions and a standard round/meeting core. Its source and existing tests are preserved, with backward-compatible extensions to the round and task-creation contract.
 
-## Actual local verification
+## Stage 3 implementation
 
-Node.js 22.16.0. `npm run check`: 30/30 tests passed (13 existing tests, 17 additional tests). The original foundation test file has the unchanged remote Git blob hash. Includes actual two-client HTTP streaming and ten-client HTTP room integration, deterministic room isolation and reconnect tests, private votes and state, report-to-exile/task-to-win simulations, 1000 seeded pipe challenges, exact deadlines and reference-map validation. Syntax checks pass. These are engineering tests, not original client comparisons or real-device results. Browser interaction, smartphone performance and microphone/voice transmission are not verified.
+- `src/spatial.mjs`: validated caller-supplied AABB geometry; continuous axis-swept collision, wall sliding, bounds, line-of-sight; monotonic input sequence, normalized movement, expired-input stop, bounded catch-up, meeting pause and per-player visibility projection. Geometry in tests is isolated synthetic fixtures, not an original map.
+- `src/sabotage.mjs` + `src/round.mjs`: two server-selected emergency points, separate per-player task sessions, verified point completion, shared cooldown, smoke state, configurable meeting clock/blocking and exact expiry ordering. Spy role initially cannot eliminate/sabotage, ordinary impostors cannot eliminate spy, surviving spy promotes when all ordinary impostors are out. Spy visibility and cooldown are private. Explicit timing policies are not original-game claims.
+- `src/task-mechanics.mjs`: password, wire matching, object search, rotating rings and server-timed meter adapters; challenges, gaps, tolerance, submit/miss behavior supplied by server policy. Existing 3x3 pipe definition retained. No client success flag or client clock is trusted. Medicine, archive and lab interactions still require evidence.
+- `src/match-session.mjs`: explicit weighted role allocator, integrated authoritative movement and round dispatcher, task/skill/hall/report proximity and LOS checks, dead/hidden player isolation, body position projection, meeting movement stop. Test-only construction gate requires ENGINEERING_FIXTURE and productionAllowed=false. No public gameplay endpoint or formal map is exposed.
+- `docs/research/2021-baseline.md`: cross-check original historical sources and inspection timing conflict. Original map evidence and release gates remain unchanged.
 
-## Remaining gates and work
+## Verification
 
-- T01/T02: the original client version, topology and rule/task differences need additional evidence and confirmation. Screenshot anchors cannot become final geometry.
-- T03: visual design remains paused by user request.
-- T04/T07: actual Vue/Three.js/Rapier/Socket.IO dependencies and 3D movement/sync, LOS, collisions and real-device checks remain outstanding. The environment still cannot resolve GitHub/npm domains.
-- T06/T08/T09/T10: isolated partial engines exist; finish verified policies, remaining task interactions, skills, complete round integration and extended modes after evidence. Do not substitute arbitrary rules.
-- T11-T18: SFU/TURN and voice permissions, final assets, mobile acceptance and production release are not complete. No merge or deploy without authorization.
+- Stage 3: 20 added test cases (4 spatial, 5 sabotage/spy, 6 task mechanics, 5 match-session). The exact JavaScript logic was exercised in the connector execution runtime. The 12 existing round/task/map tests were also run against the extended round engine, including 1,000 seeded pipe challenges. New role allocation test exercises 1,000 seeded allocations.
+- Node test files are included and `npm run check` includes the new modules. Node/npm are installed in the local container, but GitHub/npm DNS is unavailable and the mounted directory lacks the full repository source. The full Node command, HTTP integration, browser and real-device regression have not been rerun for this commit. No CI result or production acceptance is claimed.
+- All rules with unresolved original evidence remain explicit caller-supplied policies; no unverified geometry or settings become formal defaults.
+
+## Remaining
+
+T01/T02 original topology, measured geometry and detailed original rules still need evidence. T03 visualization remains paused. T04/T07 actual Vue/TypeScript/Three.js/Rapier/Socket.IO, real phone 3D and network integration remain pending. T06/T08/T09/T10 are significantly advanced in isolated engineering modules; formal role distribution, remaining three task interactions, passages, pistol, monitor, inspection, room START integration and original comparison remain pending. T11–T18 media transport, final assets, mobile/browser acceptance, production deployment and rollback remain pending. No main merge or deployment.

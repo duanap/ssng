@@ -24,3 +24,7 @@ NDJSON 房间推送与 HTTP 回退轮询不是最终实时游戏传输；原规�
 ## Stage 2 engineering update
 
 The lobby now streams authenticated state revisions and falls back to polling. Isolated `meeting`, `tasks`, `round` and `map-reference` modules are exercised by Node tests, but are not connected to public gameplay. See [STATUS.md](STATUS.md) and [baseline research](docs/research/2021-baseline.md).
+
+## Stage 3 (development only)
+
+The isolated server match engine now supports explicit spy promotion and sabotage/defuse timing, five additional task mechanic adapters, role weighting, continuous wall collision, line-of-sight filtering and a position-authoritative `MatchSession`. `MatchSession` requires caller-supplied geometry, roster, stations and policies plus `label: 'ENGINEERING_FIXTURE'` and `productionAllowed: false`. It is intentionally not exposed through the public room START route. The screenshot reference remains non-executable. No visual or production map has been added. See STATUS.md for verification and remaining work.

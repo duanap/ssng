@@ -23,7 +23,7 @@ export class TaskBook {
     ensure(!task.completed,'TASK_COMPLETED');
     const prev = this.#sessions.get(actor);
     ensure(!prev || prev.done || now >= prev.expires, 'TASK_ACTIVE');
-    const definition = this.#defs.get(task.type), data = definition.create();
+    const definition = this.#defs.get(task.type), data = definition.create(now);
     const session = {id:randomBytes(18).toString('base64url'),task,definition,data,seq:0,now,expires:now+this.#ttl,done:false,ack:null};
     const view = this.#view(session); this.#sessions.set(actor,session); return view;
   }
