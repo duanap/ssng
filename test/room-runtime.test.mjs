@@ -48,14 +48,15 @@ test('host transfer and grace expiry occur at exact monotonic lease boundaries',
  f.advance(1);assert.equal(a.lobby().host,hostId);
  f.advance(99);assert.equal(a.lobby().host,hostId);
  f.advance(1);assert.equal(a.lobby().host,guestId);
- f.advance(799);assert.equal(a.lobby().host,guestId);
- f.advance(1);assert.throws(()=>a.lobby(),e=>e.code==='SESSION_EXPIRED'&&e.status===401);
+ f.advance(799);assert.deepEqual(f.rooms.metrics(),{rooms:1,sessions:2});
+ f.advance(1);assert.equal(a.lobby().host,guestId);
+ f.advance(200);assert.throws(()=>a.lobby(),e=>e.code==='SESSION_EXPIRED'&&e.status===401);
  assert.deepEqual(f.rooms.metrics(),{rooms:0,sessions:0});
 });
 test('idle room expiry is enforced at the exact idle deadline even before grace expiry',()=>{
  let now=0;const rooms=new Rooms({now:()=>now,offlineMs:500,hostTransferMs:1000,graceMs:5000,idleMs:1500});
  const a=rooms.create('Host');now=1499;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
- now=2999;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
- now=4499;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
- now=5999;assert.equal(rooms.state(a.token).self.id,a.state.self.id);
+ now=2998;assert.deepEqual(rooms.metrics(),{rooms:1,sessions:1});
+ now=2999;assert.throws(()=>rooms.state(a.token),e=>e.code==='SESSION_EXPIRED'&&e.status===401);
+ assert.deepEqual(rooms.metrics(),{rooms:0,sessions:0});
 });
