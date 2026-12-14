@@ -37,10 +37,15 @@ export function dependencyProblems(root,pkg){
    }
    for(const [path,entry] of Object.entries(lock.packages)){
     if(!path.startsWith('node_modules/')||entry?.link===true)continue;
+    if(path.split('/').some(part=>part==='.'||part==='..'||part==='')){problems.push('package-lock contains an unsafe package path');continue;}
     if(typeof entry?.version!=='string'||!/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(entry.version))problems.push(path+': package version missing or invalid');
     if(typeof entry?.resolved!=='string'||!/^https:\/\//.test(entry.resolved))problems.push(path+': HTTPS package resolution missing');
     const integrity=typeof entry?.integrity==='string'?entry.integrity.trim().split(/\s+/):[];
     if(!integrity.length||integrity.some(x=>!/^sha(?:1|256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(x)))problems.push(path+': package integrity missing or invalid');
+    try{
+     const installed=read(join(dir,path,'package.json'));
+     if(installed.version!==entry.version)problems.push(path+': installed '+String(installed.version??'unknown')+', expected '+entry.version);
+    }catch{problems.push(path+': installed package missing');}
    }
   }
  }

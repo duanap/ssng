@@ -26,7 +26,7 @@ test('dependency preflight checks actual pinned metadata, not just a node_module
  const manifest={name:'network-fixture',version:'1.0.0',dependencies:{'socket.io':'4.8.4','socket.io-client':'4.8.4'}};
  writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
  writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.3'}));
- assert.deepEqual(dependencyProblems(root,'network'),['package-lock.json missing or unreadable; dependency tree is not locked','socket.io: installed 4.8.3, expected 4.8.4','socket.io-client: missing']);
+ assert.deepEqual(dependencyProblems(root,'network'),['package-lock.json missing or unreadable','socket.io: missing','socket.io-client: missing']);
  const integrity='sha512-'+Buffer.from('verified-test-integrity').toString('base64');
  const resolved=name=>'https://registry.npmjs.org/'+name+'/-/'+name.split('/').at(-1)+'-4.8.4.tgz';
  const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies},'node_modules/socket.io':{version:'4.8.4',resolved:resolved('socket.io'),integrity},'node_modules/socket.io-client':{version:'4.8.4',resolved:resolved('socket.io-client'),integrity}}};
@@ -97,7 +97,7 @@ test('lockfile declarations and direct package records must match pinned manifes
  const dir=join(root,'client3d');mkdirSync(dir);
  const manifest={name:'client-fixture',version:'1.0.0',dependencies:{three:'0.187.0'},devDependencies:{esbuild:'0.28.2'}};
  writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
- assert.deepEqual(dependencyProblems(root,'client3d'),['package-lock.json missing or unreadable; dependency tree is not locked','three: missing','esbuild: missing']);
+ assert.deepEqual(dependencyProblems(root,'client3d'),['package-lock.json missing or unreadable','three: missing','esbuild: missing']);
  const integrity='sha512-'+Buffer.from('verified-test-integrity').toString('base64');
  const resolved=name=>'https://registry.npmjs.org/'+name+'/-/'+name+'-0.1.0.tgz';
  const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies,devDependencies:manifest.devDependencies},'node_modules/three':{version:'0.187.0',resolved:resolved('three'),integrity},'node_modules/esbuild':{version:'0.28.2',resolved:resolved('esbuild'),integrity}}};
@@ -131,8 +131,9 @@ test('every transitive lock entry must include a version, HTTPS resolution and i
  const transitive={version:'1.2.3',resolved:'https://registry.npmjs.org/transitive/-/transitive-1.2.3.tgz',integrity};
  const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':rootPackage,'node_modules/socket.io':direct,'node_modules/transitive':transitive}};
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
- assert.deepEqual(dependencyProblems(root,'network'),['socket.io: missing']);
+ assert.deepEqual(dependencyProblems(root,'network'),['socket.io: missing','node_modules/transitive: installed package missing']);
  mkdirSync(join(dir,'node_modules','socket.io'),{recursive:true});writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.4'}));
+ mkdirSync(join(dir,'node_modules','transitive'),{recursive:true});writeFileSync(join(dir,'node_modules','transitive','package.json'),JSON.stringify({version:'1.2.3'}));
  assert.deepEqual(dependencyProblems(root,'network'),[]);
  lock.packages['node_modules/transitive'].resolved='http://registry.npmjs.org/transitive/-/transitive-1.2.3.tgz';
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));

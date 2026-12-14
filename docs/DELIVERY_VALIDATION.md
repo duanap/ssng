@@ -62,7 +62,7 @@ dcc26737da4a95b7579c859e5ecb5769e400ebde tools/verify-scene-package.mjs
 
 对声明了 dependencies/devDependencies/optionalDependencies 的可选子包，交付预检要求 npm lockfileVersion 2/3、锁文件根包 name/version 与 package.json 一致、依赖声明精确一致、直接包记录版本与固定版本一致，并继续核对实际 node_modules 直接版本。缺失或损坏 lockfile、声明漂移、直接包版本漂移均 BLOCKED。此检查不代替 `npm ci`、完整 transitive integrity 检查或原生构建；当前可见子包尚无 package-lock.json，因此真实场景/语音/Socket.IO/Rapier 构建将保持 BLOCKED，不能用仅有直接版本号的 package.json 宣称可复现。不会自动生成伪锁文件或联网安装依赖。
 
-锁文件检查同时核对 lock 根包 name/version、dependencies/devDependencies/optionalDependencies 的精确声明，以及直接 node_modules 包版本。不会将 package-lock 文件存在本身视为完整可复现证明。
+锁文件检查同时核对 lock 根包 name/version、dependencies/devDependencies/optionalDependencies 的精确声明，以及所有 node_modules 传递依赖的版本、HTTPS resolved、SRI integrity 及实际安装目录中的包版本。不会将 package-lock 文件存在本身视为完整可复现证明。
 
 
 ## Stage 37：根项目锁文件与离线安装
