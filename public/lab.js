@@ -2,12 +2,13 @@ import {StreamParser} from './stream.js';
 import {SnapshotBuffer,InputState,joystickVector} from './lab-client.js';
 import {LocalPrediction} from './prediction.js';
 import {voicePolicyForFrame} from './voice-policy.js';
+import {LabPageFence,matchesLabFrame,freshLabFrame,currentVote} from './lab-lifecycle.js';
 import {exileNotice,exileModeName} from './exile-mode.js';
 import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
 import {auxiliaryControls,monitorSnapshot,monitorVisible} from './aux-controls.js';
 const $=id=>document.getElementById(id);
 const token=sessionStorage.getItem('ssng-session');
-const snapshots=new SnapshotBuffer(),input=new InputState(),prediction=new LocalPrediction();
+const snapshots=new SnapshotBuffer(),input=new InputState(),prediction=new LocalPrediction(),fence=new LabPageFence();
 let lobby=null,stream=null,streamGeneration=0,lastFrameAt=0,commandBusy=false,lobbyBusy=false,pollBusy=false,selectedWire=-1,taskKey='',movePointer=null,lookPointer=null,moveOrigin=null,lookX=0,disposed=false,connected=false;
 const keys=new Set(),renderKeys=new Map();
 let monitorRecord=null;
@@ -44,9 +45,15 @@ async function api(path,body,{signal,timeout=3500}={}){
 }
 function halt(){prediction.stop();keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
 function closeStream(){const c=stream;stream=null;connected=false;const socket=activeSocket;activeSocket=null;c?.abort();socket?.close();if(voiceClient||voiceBusy)void stopVoice();}
-function resetState(){socketFailedGeneration=0;replacedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();prediction.clear();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
+function resetState(){fence.invalidate();renderKeys.clear();socketFailedGeneration=0;closeMobileHud();monitorRecord=null;void stopVoice();closeStream();snapshots.reset();prediction.clear();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
+function pageCurrent(ticket=fence.ticket()){return fence.current(ticket,{hidden:document.hidden,disposed});}
+function fresh(){return freshLabFrame(snapshots.latest,lobby,{connected,now:performance.now(),receivedAt:lastFrameAt,hidden:document.hidden,disposed,replaced:fence.replaced});}
+function markReplaced(generation){
+  if(fence.replaced)return;
+  replacedGeneration=generation;fence.replace();connected=false;monitorRecord=null;closeMobileHud();halt();void stopVoice();render();status('此会话已在其他连接打开');notice('此页面已停止操作，请返回房间或手动刷新页面重新连接');
+}
 function accept(frame){
-  if(lobby?.lab&&frame.generation<lobby.lab.generation||frame.generation===replacedGeneration)return false;
+  if(!pageCurrent()||!matchesLabFrame(frame,lobby))return false;
   const old=snapshots.latest,changed=snapshots.push(frame,performance.now());
   if(!changed)return false;
   lastFrameAt=performance.now();input.sync(frame);prediction.sync(frame,lastFrameAt);
@@ -57,28 +64,28 @@ function accept(frame){
   connected=true;status(activeSocket?.ready?'已连接 · Socket.IO':'已连接 · HTTP');render();return true;
 }
 async function fetchLobby(){
-  if(lobbyBusy||disposed||document.hidden||!token)return;lobbyBusy=true;
+  if(lobbyBusy||!pageCurrent()||!token)return;lobbyBusy=true;const ticket=fence.ticket();
   try{
     const next=await api('state');
-    if(disposed)return;
+    if(!pageCurrent(ticket))return;
     if(!next.lab){notice('工程测试未启用，请返回房间');return;}
     if(lobby&&next.lab.generation!==lobby.lab.generation&&snapshots.latest?.generation!==next.lab.generation)resetState();
     lobby=next;
     if(next.lab.active){if(next.lab.generation!==replacedGeneration&&(!stream||streamGeneration!==next.lab.generation))void openStream(next.lab.generation);}
     else if(snapshots.latest||stream)resetState();
     render();
-  }catch(e){status('连接中断');if(e.status===401){resetState();lobby=null;}notice(e.message);render();}
+  }catch(e){if(!pageCurrent(ticket))return;status('连接中断');if(e.status===401){resetState();lobby=null;}notice(e.message);render();}
   finally{lobbyBusy=false;}
 }
 async function pollState(){
-  if(pollBusy||disposed||document.hidden||!lobby?.lab?.active||lobby.lab.generation===replacedGeneration)return;pollBusy=true;
-  const generation=lobby.lab.generation;
-  try{const frame=await api('lab/state');if(!disposed&&lobby?.lab?.active&&lobby.lab.generation===generation)accept(frame);}
-  catch(e){if(e.code==='LAB_NOT_STARTED'||e.code==='LAB_GENERATION')void fetchLobby();else if(e.status===401){resetState();notice(e.message);}}
+  if(pollBusy||!pageCurrent()||!lobby?.lab?.active)return;pollBusy=true;
+  const generation=lobby.lab.generation,ticket=fence.ticket();
+  try{const frame=await api('lab/state');if(pageCurrent(ticket)&&lobby?.lab?.active&&lobby.lab.generation===generation)accept(frame);}
+  catch(e){if(!pageCurrent(ticket))return;if(e.code==='LAB_NOT_STARTED'||e.code==='LAB_GENERATION')void fetchLobby();else if(e.status===401){resetState();notice(e.message);}}
   finally{pollBusy=false;}
 }
 async function openStream(generation){
-  if(disposed||document.hidden||!token||generation===replacedGeneration)return;closeStream();
+  if(!pageCurrent()||!token||generation!==lobby?.lab?.generation)return;closeStream();
   const c=new AbortController();stream=c;streamGeneration=generation;let last=performance.now(),ownedSocket=null,socketAttempt=false,socketEndCode=null;
   const watch=setInterval(()=>{if(stream!==c||c.signal.aborted)return;if(performance.now()-last>3000){if(socketAttempt){socketFailedGeneration=generation;if(ownedSocket)ownedSocket.close();else c.abort();}else c.abort();}},500);
   try{
@@ -93,13 +100,13 @@ async function openStream(generation){
           ownedSocket=module.createLabSocket({token,generation,onFrame:frame=>{
             if(stream!==c||c.signal.aborted)return;
             last=performance.now();accept(frame);status('已连接 · Socket.IO');
-          },onClose:code=>{socketEndCode=code;if(stream===c){connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();if(code==='TRANSPORT_REPLACED')replacedGeneration=generation;}end();}});
+          },onClose:code=>{socketEndCode=code;if(stream===c){connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();if(code==='TRANSPORT_REPLACED')markReplaced(generation);}end();}});
           activeSocket=ownedSocket;
         });
       }catch{/* The optional bundle may be unavailable. */}
       socketAttempt=false;if(activeSocket===ownedSocket)activeSocket=null;ownedSocket?.close();
       if(stream!==c||c.signal.aborted)return;
-      if(socketEndCode==='TRANSPORT_REPLACED'){replacedGeneration=generation;return;}
+      if(socketEndCode==='TRANSPORT_REPLACED'){markReplaced(generation);return;}
       // Never queue stale actions for a later reconnect. Keep the same
       // generation but fall back to the authenticated HTTP transport.
       socketFailedGeneration=generation;connected=false;halt();last=performance.now();
@@ -113,40 +120,43 @@ async function openStream(generation){
       for(const f of parser.push(value)){
         last=performance.now();
         if(f.type==='state'&&f.state.generation===generation)accept(f.state);
-        if(f.type==='error'){if(f.code==='TRANSPORT_REPLACED')replacedGeneration=generation;throw Error(f.code);}
+        if(f.type==='error'){if(f.code==='TRANSPORT_REPLACED')markReplaced(generation);throw Error(f.code);}
       }
     }
   }catch{/* polling fallback */}
-  finally{clearInterval(watch);c.abort();if(activeSocket===ownedSocket)activeSocket=null;ownedSocket?.close();if(stream===c){stream=null;connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();if(replacedGeneration===generation){status('此会话已在其他连接打开');notice('请返回房间或刷新页面重新连接');}else{status('正在重连');void pollState();}}}
+  finally{clearInterval(watch);c.abort();if(activeSocket===ownedSocket)activeSocket=null;ownedSocket?.close();if(stream===c){stream=null;connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();if(pageCurrent()){status('正在重连');void pollState();}}}
 }
 async function control(type){
-  if(commandBusy||!lobby)return;commandBusy=true;render();
+  if(commandBusy||!pageCurrent()||!lobby?.lab||lobby.host!==lobby.self.id||!['LAB_START','LAB_RESET'].includes(type)||type==='LAB_START'&&lobby.lab.active||type==='LAB_RESET'&&(!lobby.lab.active||!fresh()))return;
+  const ticket=fence.ticket();commandBusy=true;render();
   try{
     const body={type};
     if(type==='LAB_START'){body.suite=$('lab-suite').value;body.exileMode=$('exile-mode').value;}
     if(type==='LAB_RESET')body.generation=snapshots.latest?.generation??lobby.lab.generation;
     const result=await api('lab/command',body);
-    if(result.reset)resetState();else accept(result);
-    notice();await fetchLobby();
-  }catch(e){notice(e.message);void fetchLobby();}
+    if(!pageCurrent(ticket))return;
+    // Both start and reset change the generation; wait for the authoritative
+    // lobby projection before accepting any new match frame.
+    resetState();notice();await fetchLobby();
+  }catch(e){if(pageCurrent(ticket)){notice(e.message);void fetchLobby();}}
   finally{commandBusy=false;render();}
 }
 async function action(message){
   const latest=snapshots.latest;
-  if(commandBusy||!latest||document.hidden||disposed||!connected||latest.generation===replacedGeneration)return;
-  commandBusy=true;
+  if(commandBusy||!fresh())return false;
+  const ticket=fence.ticket();commandBusy=true;
   const envelope={type:'LAB_ACTION',generation:latest.generation,seq:latest.lastSequence+1,message};
   try{
     let result;
-    try{result=activeSocket?.ready?await activeSocket.request('action',envelope):await api('lab/command',envelope);}catch(e){if(e.status||disposed||document.hidden||replacedGeneration===envelope.generation||lobby?.lab?.generation!==envelope.generation)throw e;result=await api('lab/command',envelope);}
-    if(disposed||lobby?.lab?.generation!==envelope.generation)return;
+    try{result=activeSocket?.ready?await activeSocket.request('action',envelope):await api('lab/command',envelope);}catch(e){if(e.status||!pageCurrent(ticket)||lobby?.lab?.generation!==envelope.generation)throw e;result=await api('lab/command',envelope);}
+    if(!pageCurrent(ticket)||lobby?.lab?.generation!==envelope.generation||!matchesLabFrame(result,lobby))return false;
     accept(result);
     if(message.type==='MONITOR'){const record=monitorSnapshot(result,result.ack);monitorRecord=monitorVisible(snapshots.latest,record)?record:null;}
-    notice();
-  }catch(e){notice(e.message);await pollState();}
+    notice();return true;
+  }catch(e){if(pageCurrent(ticket)){notice(e.message);await pollState();}return false;}
   finally{commandBusy=false;render();}
 }
-function movable(){const f=snapshots.latest,r=f?.state.round;return !disposed&&!document.hidden&&connected&&performance.now()-lastFrameAt<1000&&r?.phase==='ACTION'&&r.self.alive&&!r.activeTask&&!r.activeDefuse&&!f.state.passage?.inside;}
+function movable(){const f=snapshots.latest,r=f?.state.round;return fresh()&&performance.now()-lastFrameAt<1000&&r?.phase==='ACTION'&&r.self.alive&&!r.activeTask&&!r.activeDefuse&&!f.state.passage?.inside;}
 function samplePresentation(now){
   const sample=snapshots.sample(now);if(!sample)return null;
   const self=prediction.sample(now,input.intent,movable()&&!commandBusy);
@@ -176,9 +186,9 @@ $('look-pad').addEventListener('pointermove',e=>{
 for(const event of ['pointerup','pointercancel','lostpointercapture'])$('look-pad').addEventListener(event,e=>{if(lookPointer===e.pointerId)lookPointer=null;});
 async function pump(){
   if(!movable())return;
-  const packet=input.next();if(!packet)return;
+  const packet=input.next();if(!packet)return;const ticket=fence.ticket();
   try{if(activeSocket?.ready)await activeSocket.request('input',packet,1000);else await api('lab/input',packet,{timeout:1000});input.settle(packet);}
-  catch(e){input.settle(packet,{retry:!e.status||e.status===429});if(e.code==='LAB_GENERATION')void fetchLobby();if(!e.status){halt();connected=false;status('输入重连');}}
+  catch(e){const current=pageCurrent(ticket)&&lobby?.lab?.generation===packet.generation;input.settle(packet,{retry:current&&(!e.status||e.status===429)});if(!current)return;if(e.code==='LAB_GENERATION')void fetchLobby();if(!e.status){halt();connected=false;status('输入重连');}}
 }
 function taskStep(kind,s,act){
   const r=snapshots.latest?.state.round,message=taskCommand(r,s.sessionId,s.seq,act);
@@ -318,14 +328,14 @@ async function startVoiceMic(){
   finally{voiceBusy=false;voiceButtons();}
 }
 function render(){
-  const f=snapshots.latest,active=!!f&&!!lobby?.lab?.active&&f.generation===lobby.lab.generation;
-  $('waiting').hidden=active;$('game').hidden=!active;
-  $('mobile-hud-open').disabled=!active||hudOpening;
+  const f=snapshots.latest,blocked=!pageCurrent(),active=!fence.replaced&&matchesLabFrame(f,lobby),live=fresh();
+  $('waiting').hidden=active;$('game').hidden=!active;$('game').inert=!live;
+  $('refresh').disabled=blocked;$('mobile-hud-open').disabled=!live||hudOpening;
   $('room-title').textContent=lobby?'房间 '+lobby.code:'未连接房间';
   $('room-detail').textContent=lobby?lobby.players.map(p=>p.name+' '+(p.ready?'已准备':'未准备')+(p.connected?'':' · 离线')).join(' / '):'请先创建或加入房间';
-  $('start').disabled=commandBusy||!lobby||lobby.lab.active||lobby.host!==lobby.self.id||lobby.players.length<2||!lobby.players.every(p=>p.ready&&p.connected);
+  $('start').disabled=blocked||commandBusy||!lobby||lobby.lab.active||lobby.host!==lobby.self.id||lobby.players.length<2||!lobby.players.every(p=>p.ready&&p.connected);
   if($('lab-suite').value==='EXTENDED'&&lobby?.players.length<3)$('start').disabled=true;
-  $('lab-suite').disabled=commandBusy||!lobby||lobby.host!==lobby.self.id||!!lobby.lab.active;
+  $('lab-suite').disabled=blocked||commandBusy||!lobby||lobby.host!==lobby.self.id||!!lobby.lab.active;
   $('exile-mode').disabled=$('lab-suite').disabled;
   syncVoice();if(!active)return;
   const {round:r,spatial,nearby,navigation,communication:c,bodies}=f.state,a=auxiliaryControls(f),actionPhase=r.phase==='ACTION'&&r.self.alive&&!a.inside;
@@ -334,7 +344,7 @@ function render(){
   $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'全任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速')+' · '+exileModeName(f.exileMode);$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
   const exile=connected&&performance.now()-lastFrameAt<1200&&r.phase!=='MEETING'?exileNotice(f.exileMode,r.lastExile,lobby.players):null;
   $('exile-result').hidden=!exile;$('exile-result').textContent=exile??'';
-  $('reset').hidden=lobby.host!==lobby.self.id;$('reset').disabled=commandBusy;
+  $('reset').hidden=lobby.host!==lobby.self.id;$('reset').disabled=commandBusy||!live;
   $('action').hidden=!actionPhase;$('position').textContent='本人坐标 X/Z：'+point(spatial.self.position);
   $('look-value').textContent=Math.round(spatial.self.yaw*180/Math.PI)+'°';
   const other=sample?.others??[];
@@ -381,7 +391,8 @@ function render(){
   renderTask(r);
   $('meeting').hidden=r.phase!=='MEETING';const m=r.meeting;
   $('meeting-status').textContent=m?(m.phase==='SPEECH'?'发言：'+name(m.speaker):'投票')+' · '+sec(m.deadline-spatial.at)+' 秒':'已淘汰，不参加活人会议';
-  keyed('votes',JSON.stringify([m?.phase,m?.voted,m?.voters,m?.ownVote]),()=>m?.phase==='VOTE'?m.voted?[paragraph('已投票：'+(m.ownVote?name(m.ownVote):'弃权'))]:[...m.voters.filter(id=>id!==r.self.id).map(id=>btn(name(id),()=>void action({type:'VOTE',target:id}))),btn('弃权',()=>void action({type:'VOTE',target:null}),false,'secondary')]:[]);
+  const vote=target=>{if(fresh()&&currentVote(snapshots.latest,{generation:f.generation,deadline:m?.deadline,target}))void action({type:'VOTE',target});};
+  keyed('votes',JSON.stringify([f.generation,m?.deadline,m?.phase,m?.voted,m?.voters,m?.ownVote,commandBusy,live]),()=>m?.phase==='VOTE'?m.voted?[paragraph('已投票：'+(m.ownVote?name(m.ownVote):'弃权'))]:[...m.voters.filter(id=>id!==r.self.id).map(id=>btn(name(id),()=>vote(id),commandBusy||!live)),btn('弃权',()=>vote(null),commandBusy||!live,'secondary')]:[]);
   $('result').hidden=r.phase!=='ENDED';$('outcome').textContent=r.outcome?(roleName[r.outcome.winner]??r.outcome.winner)+' 胜利 · '+(outcomeName[r.outcome.reason]??r.outcome.reason):'';
   $('communication-status').textContent=c?.canPublish?'允许文字发言':'当前无发言权限；实时音频未接入';$('text').disabled=!c?.canPublish;$('send-text').disabled=!c?.canPublish;
   keyed('messages',JSON.stringify(c?.messages??[]),()=>(c?.messages??[]).map(m=>paragraph(name(m.from)+'：'+m.text)));
@@ -397,18 +408,18 @@ function closeMobileHud(){
  }
 }
 async function openMobileHud(){
- if(hudUnmount||hudOpening||!snapshots.latest)return;
+ if(hudUnmount||hudOpening||!fresh())return;
  const attempt=++hudAttempt;hudOpening=true;render();
  try{
   const module=await import('/client-bundle.js');
-  if(attempt!==hudAttempt||disposed||document.hidden||!snapshots.latest)return;
+  if(attempt!==hudAttempt||!fresh())return;
   halt();
   const root=$('mobile-hud-root');root.hidden=false;
   document.querySelector('header.top').inert=true;document.querySelector('body > main').inert=true;
   hudUnmount=module.mountMobileHud(root,{
    read:()=>{
-    const f=snapshots.latest,frame=lobby?.lab?.active&&f?.generation===lobby.lab.generation?f:null;
-    return {frame,sample:frame?samplePresentation(performance.now()):null,context:{connected:connected&&!document.hidden&&!disposed,now:performance.now(),receivedAt:lastFrameAt,busy:commandBusy,players:lobby?.players??[]},monitor:monitorVisible(frame,monitorRecord)?monitorRecord:null,message:$('message').textContent,voice:{enabled:!!voiceClient?.enabled,microphone:!!voiceClient?.microphone}};
+    const f=snapshots.latest,frame=pageCurrent()&&matchesLabFrame(f,lobby)?f:null;
+    return {frame,sample:frame?samplePresentation(performance.now()):null,context:{connected:fresh(),now:performance.now(),receivedAt:lastFrameAt,busy:commandBusy,players:lobby?.players??[]},monitor:monitorVisible(frame,monitorRecord)?monitorRecord:null,message:$('message').textContent,voice:{enabled:!!voiceClient?.enabled,microphone:!!voiceClient?.microphone}};
    },
    dispatch:message=>action(message),move:(x,z)=>setMove(x,z),turn:delta=>{if(movable())input.turn(delta);},stop:()=>{halt();void pump();},stopVoice:()=>void stopVoice(),close:closeMobileHud
   });root.focus();
@@ -424,14 +435,14 @@ $('start').addEventListener('click',()=>void control('LAB_START'));
 $('reset').addEventListener('click',()=>void control('LAB_RESET'));
 $('refresh').addEventListener('click',()=>void fetchLobby());
 $('cancel-task').addEventListener('click',()=>void action({type:'CANCEL_TASK'}));
-$('text-form').addEventListener('submit',e=>{e.preventDefault();const c=snapshots.latest?.state.communication,text=$('text').value.trim();if(!c?.canPublish||!text)return;void action({type:'TEXT',epoch:c.epoch,text});$('text').value='';});
+$('text-form').addEventListener('submit',async e=>{e.preventDefault();const c=snapshots.latest?.state.communication,field=$('text'),draft=field.value,text=draft.trim();if(!c?.canPublish||!text||!fresh())return;const ticket=fence.ticket();if(await action({type:'TEXT',epoch:c.epoch,text})&&pageCurrent(ticket)&&field.value===draft)field.value='';});
 $('note-form').addEventListener('submit',e=>{e.preventDefault();const target=$('note-target').value;if(target)void action({type:'NOTE',target,text:$('note').value});});
 setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollState();if(currentVoicePolicy()&&voiceClient?.enabled)void voiceClient.refresh();else if(voiceClient||voiceBusy&&!currentVoicePolicy())void stopVoice();}},1000);
 setInterval(()=>void pump(),67);
-setInterval(()=>{if(!document.hidden){if(performance.now()-lastFrameAt>1200&&snapshots.latest){connected=false;halt();status(snapshots.latest.generation===replacedGeneration?'此会话已在其他连接打开':'正在重连');}render();}},100);
+setInterval(()=>{if(!document.hidden){if(!fence.replaced&&performance.now()-lastFrameAt>=1200&&snapshots.latest){connected=false;halt();if(voiceClient||voiceBusy)void stopVoice();status('正在重连');}render();}},100);
 setInterval(()=>{const r=snapshots.latest?.state.round;if(!document.hidden&&connected&&!commandBusy&&r?.phase==='ACTION'&&r.activeDefuse&&Number.isFinite(r.activeDefuse.challenge.value))taskStep('defuse',r.activeDefuse,{type:'UPDATE'});},250);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();render();}else void fetchLobby();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){fence.invalidate();closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();render();}else void fetchLobby();});
 window.addEventListener('blur',()=>{halt();void pump();});
-window.addEventListener('pagehide',()=>{disposed=true;closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();});
+window.addEventListener('pagehide',()=>{disposed=true;fence.invalidate();closeMobileHud();monitorRecord=null;halt();closeStream();void stopVoice();});
 window.addEventListener('pageshow',()=>{disposed=false;void fetchLobby();});
 render();if(token)void fetchLobby();else notice('请返回房间创建或加入后再测试');

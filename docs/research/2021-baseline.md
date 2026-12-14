@@ -45,3 +45,7 @@ Rechecked the April 14 update notice (S01), April 16 contemporary descriptions (
 ## Stage 16 evidence recheck
 
 Rechecked the April 14 official release (S01) and April 16 explanation (S02), April 16 guide https://m.ali213.net/news/gl2104/602999_3.html, April 15 guide https://www.downkr.com/news/41115_1.html and May 27 five-area guide (S04). They establish the room/task list but no exact medicine or experiment restart interactions, and no metric geometry. May material lists six other tasks; it cannot fill the two missing April mechanics. No new evidence gate promoted. The new offline package verification is structural only.
+
+## Stage 17 evidence recheck
+
+Rechecked S01, S02, the April 16 Ali213 overview (602999_3), April 15 Downkr guide (41115_1) and the April 16 Xiaomi gameplay video listing (https://game.xiaomi.com/viewpoint/1182132099_1618506241565_3). Written sources repeat the task/room names but do not establish the missing interaction sequences or metric geometry. The video listing remains a lead; no frame-level video examination occurred. No original evidence gate changed.

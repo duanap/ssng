@@ -115,3 +115,7 @@ The host can select OPEN or HIDDEN in the loopback engineering lab; server locks
 ## Stage 16: offline scene and actor bundle intake
 
 Run `npm run scene:verify -- /path/to/candidate` to audit map.json, actor.json and both embedded GLBs. The read-only structural report binds all four actual SHA-256 digests and never authorizes rendering or production. A separate trusted review plus matching server binding is required for the new prepareReviewedScene host adapter. No original map, actor model or approval is included. See docs/SCENE_INTAKE.md.
+
+## Stage 17: lab page lifecycle
+
+Obsolete requests no longer revive a backgrounded/reset/replaced page; live actions and HUD use the matching authenticated generation and seat. Previous meeting vote controls cannot target a later vote. Text drafts survive failed acknowledgements. Run `npm run test:lab-page` for the new focused regressions. See docs/LAB_PAGE_LIFECYCLE.md. No real browser or optional runtime build is claimed.
