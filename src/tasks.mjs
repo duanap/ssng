@@ -15,6 +15,11 @@ export class TaskBook {
   }
   progress() { const all = [...this.#tasks.values()].filter(t=>t.counted); return {completed:all.filter(t=>t.completed).length,total:all.length}; }
   list(actor) { return [...this.#tasks.values()].filter(t=>t.owner===actor).map(t=>({id:t.id,type:t.type,completed:t.completed})); }
+  active(actor,now) {
+    const s=this.#sessions.get(actor);
+    if(!s||s.done||now>=s.expires)return null;
+    return this.#view(s);
+  }
   cancel(actor) { this.#sessions.delete(actor); }
   cancelAll() { this.#sessions.clear(); }
   #assertEligible(actor,t,now) { ensure(Number.isFinite(now) && t?.owner===actor && this.#eligible(actor,{id:t.id,type:t.type},now)===true, 'TASK_FORBIDDEN'); }

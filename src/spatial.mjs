@@ -62,6 +62,7 @@ export class SpatialState {
     p.lastSeq=packet.seq;p.yaw=Math.atan2(Math.sin(packet.yaw),Math.cos(packet.yaw));p.input={x:packet.x/scale,z:packet.z/scale,at:now};return true;
   }
   setEnabled(id,enabled){requireValue(typeof enabled==='boolean','INVALID_ENABLED');const p=this.#player(id);p.enabled=enabled;if(!enabled)p.input=null;}
+  stop(id){this.#player(id).input=null;}
   stopAll(){for(const p of this.#players.values())p.input=null;}
   tick(now,{active=true,speedFor=()=>1}={}){
     requireValue(Number.isFinite(now)&&now>=this.#now&&typeof active==='boolean'&&typeof speedFor==='function','INVALID_TICK');

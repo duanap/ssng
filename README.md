@@ -32,3 +32,7 @@ The isolated server match engine now supports explicit spy promotion and sabotag
 ## Stage 4 (development only)
 
 New policy-driven game abilities: progress-unlocked one-use pistol, private body inspection, passage enter/exit and region population monitor. Meeting communication now has server-owned publish/subscribe epochs, text fallback and private notes; no audio packets are transported yet. See [engineering lab](docs/ENGINEERING_LAB.md) for the opt-in loopback session API and its limitations. Ordinary public START remains disabled. No original geometry or final mobile game UI is supplied by this lab.
+
+## Stage 5: interactive loopback lab
+
+`npm run lab` launches the engineering service on localhost (Node 22+, no dependencies). Open http://127.0.0.1:8080 in two separate tabs; create/join the same room, prepare, then follow **本机联机测试** in each tab. Start the engineering round as host. The responsive test page supports touch movement and yaw input, visible-player position telemetry, wire and emergency meter interactions, meeting/voting, text and notes, and results. Dedicated movement packets and 20 Hz target NDJSON snapshots replace command-by-command movement in this lab. It does not render the official map, a 3D camera, character models or final HUD; it is not publicly playable. See [engineering lab](docs/ENGINEERING_LAB.md).

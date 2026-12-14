@@ -46,6 +46,10 @@ export class Sabotage {
     }
     return ack;
   }
+  active(actor,now){
+    const s=this.#bomb?.book.active(actor,now);
+    return s&&this.#bomb.pending.has(this.#bomb.lookup.get(s.taskId))&&!this.expired?s:null;
+  }
   cancel(actor){this.#bomb?.book.cancel(actor);this.#receipts.delete(actor);}
   onMeeting(){this.#bomb?.book.cancelAll();this.#receipts.clear();if(this.#policy.endSmokeOnMeeting)this.#smokeUntil=this.#time;}
   end(){this.#bomb?.book.cancelAll();this.#receipts.clear();}

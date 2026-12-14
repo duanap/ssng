@@ -51,7 +51,9 @@ export class MatchSession {
   #near(id,p,range){return !!p&&this.#world.canSeePoint(id,p,range);}
   setConnected(ids){
     ensure(Array.isArray(ids)&&new Set(ids).size===ids.length&&ids.every(id=>this.#ids.includes(id)),'INVALID_CONNECTIONS');
-    this.#connected=new Set(ids);this.#syncCommunication();
+    const next=new Set(ids);
+    for(const id of this.#connected)if(!next.has(id))this.#world.stop(id);
+    this.#connected=next;this.#syncCommunication();
   }
   #syncCommunication(){
     if(!this.#communication)return;
@@ -84,10 +86,11 @@ export class MatchSession {
   command(actor,message,now){
     ensure(this.#ids.includes(actor)&&message&&typeof message==="object"&&!Array.isArray(message),"INVALID_COMMAND");
     this.tick(now);let ack=null;
+    ensure(this.#connected.has(actor),'PLAYER_OFFLINE');
     ensure(!this.#passages?.inside(actor)||message.type==='EXIT_PASSAGE','PASSAGE_FORBIDDEN');
     switch(message.type){
       case "MOVE":
-        ensure(this.#round.phase==="ACTION"&&this.#round.view(actor).self.alive,"MOVEMENT_FORBIDDEN");
+        {const r=this.#round.view(actor);ensure(r.phase==="ACTION"&&r.self.alive&&!r.activeTask&&!r.activeDefuse,"MOVEMENT_FORBIDDEN");}
         ensure(this.#world.input(actor,message,now),"INVALID_MOVEMENT");break;
       case "ELIMINATE":
         this.#round.eliminate(actor,message.target,now);this.#bodies.set(message.target,this.#world.position(message.target));break;
@@ -114,10 +117,11 @@ export class MatchSession {
       case "MEET":
         this.#round.meet(actor,{kind:message.kind,bodyId:message.bodyId},now);break;
       case "VOTE":this.#round.vote(actor,message.target,now);break;
-      case "BEGIN_TASK":ack=this.#round.beginTask(actor,message.taskId,now);break;
+      case 'CANCEL_TASK':this.#round.cancelTask(actor,now);break;
+      case "BEGIN_TASK":ack=this.#round.beginTask(actor,message.taskId,now);this.#world.stop(actor);break;
       case "STEP_TASK":ack=this.#round.stepTask(actor,message.sessionId,message.seq,message.action,now);break;
       case "SABOTAGE":this.#round.sabotage(actor,message.kind,now);break;
-      case "BEGIN_DEFUSE":ack=this.#round.beginDefuse(actor,message.point,now);break;
+      case "BEGIN_DEFUSE":ack=this.#round.beginDefuse(actor,message.point,now);this.#world.stop(actor);break;
       case "STEP_DEFUSE":ack=this.#round.stepDefuse(actor,message.sessionId,message.seq,message.action,now);break;
       default:throw Error("INVALID_COMMAND");
     }
@@ -128,6 +132,6 @@ export class MatchSession {
     ensure(Number.isFinite(distance)&&distance>=0,"INVALID_VIEW");
     const spatial=this.#world.view(actor,{maxDistance:round.phase==="ACTION"?distance:0,canObserve:()=>round.phase==="ACTION"&&round.self.alive});
     const bodies=round.phase==="ACTION"&&round.self.alive?[...this.#bodies].filter(([,p])=>this.#near(actor,p,distance)).map(([id,p])=>({id,position:{...p}})):[];
-    return {round,spatial,bodies: this.#passages?.inside(actor)?[]:bodies,...(this.#passages?{passage:this.#passages.view(actor,this.#now)}:{}),...(this.#communication?{communication:this.#communication.view(actor)}:{})};
+    return {round,spatial,navigation:round.phase==='ACTION'&&round.self.alive?{hall:{...this.#stations.hall},tasks:round.tasks.filter(t=>!t.completed).map(t=>({id:t.id,position:{...this.#stations.tasks.get(t.id)}})),bombs:(round.sabotage?.bomb?.pending??[]).map(id=>({id,position:{...this.#stations.bombs.get(id)}}))}:null,nearby:round.phase==='ACTION'&&round.self.alive&&!this.#passages?.inside(actor)?{hall:this.#near(actor,this.#stations.hall,this.#policy.hallRange),tasks:round.tasks.filter(t=>!t.completed&&this.#near(actor,this.#stations.tasks.get(t.id),this.#policy.taskRange)).map(t=>t.id),bombs:(round.sabotage?.bomb?.pending??[]).filter(id=>this.#near(actor,this.#stations.bombs.get(id),this.#policy.defuseRange))}:null,bodies: this.#passages?.inside(actor)?[]:bodies,...(this.#passages?{passage:this.#passages.view(actor,this.#now)}:{}),...(this.#communication?{communication:this.#communication.view(actor)}:{})};
   }
 }

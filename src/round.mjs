@@ -125,13 +125,14 @@ export class Round {
     this.#book.cancelAll();this.#skills?.onMeeting();this.#meeting=meeting;this.#phase="MEETING";
   }
   vote(actor,target,now){this.tick(now);ensure(this.#phase==="MEETING","VOTE_FORBIDDEN");this.#meeting.vote(actor,target,now);this.tick(now);}
-  beginTask(actor,id,now){this.tick(now);ensure(this.#phase==="ACTION","TASK_FORBIDDEN");return this.#book.begin(actor,id,now);}
+  beginTask(actor,id,now){this.tick(now);ensure(this.#phase==="ACTION"&&!this.#skills?.active(actor,now),"TASK_FORBIDDEN");return this.#book.begin(actor,id,now);}
   stepTask(actor,session,seq,action,now){this.tick(now);ensure(this.#phase==="ACTION","TASK_FORBIDDEN");const ack=this.#book.step(actor,session,seq,action,now);this.#finishIfNeeded(now);return ack;}
+  cancelTask(actor,now){this.tick(now);this.#actor(actor);this.#book.cancel(actor);this.#skills?.cancel(actor);}
   sabotage(actor,kind,now){this.tick(now);const a=this.#actor(actor);ensure(this.#phase==="ACTION"&&a.alive&&this.#active(a)&&this.#skills,"SABOTAGE_FORBIDDEN");this.#skills.start(a,kind,now);}
-  beginDefuse(actor,point,now){this.tick(now);ensure(this.#phase==="ACTION"&&this.#skills,"DEFUSE_FORBIDDEN");return this.#skills.begin(actor,point,now);}
+  beginDefuse(actor,point,now){this.tick(now);ensure(this.#phase==="ACTION"&&this.#skills&&!this.#book.active(actor,now),"DEFUSE_FORBIDDEN");return this.#skills.begin(actor,point,now);}
   stepDefuse(actor,session,seq,action,now){this.tick(now);ensure(this.#phase==="ACTION"&&this.#skills,"DEFUSE_FORBIDDEN");return this.#skills.step(actor,session,seq,action,now);}
   view(actor){
     const p=this.#actor(actor),active=this.#active(p);
-    return {phase:this.#phase,remaining:this.#remaining,progress:this.#book.progress(),self:{id:p.id,role:p.role,alive:p.alive,...(p.role==="SPY"?{promoted:p.promoted}:{}),...(active?{readyAt:p.readyAt}:{})},tasks:this.#book.list(actor),meeting:this.#meeting&&p.alive?this.#meeting.view(actor):null,lastExile:this.#lastExile&&{...this.#lastExile},outcome:this.#outcome&&{...this.#outcome},...(this.#skills?{sabotage:this.#skills.view(active&&p.alive)}:{}),...(this.#pistol&&p.role==='SOLDIER'?{pistol:{available:this.#pistol.unlocked&&!this.#pistol.spent&&!this.#pistol.holder,held:this.#pistol.holder===actor,spent:this.#pistol.spent}}:{}),...(this.#inspection?{inspection:{credits:this.#inspection.credits.get(actor)??0,results:(this.#inspection.results.get(actor)??[]).map(x=>({...x}))}}:{})};
+    return {phase:this.#phase,remaining:this.#remaining,progress:this.#book.progress(),self:{id:p.id,role:p.role,alive:p.alive,...(p.role==="SPY"?{promoted:p.promoted}:{}),...(active?{readyAt:p.readyAt}:{})},tasks:this.#book.list(actor),activeTask:this.#phase==='ACTION'?this.#book.active(actor,this.#now):null,activeDefuse:this.#phase==='ACTION'?(this.#skills?.active(actor,this.#now)??null):null,meeting:this.#meeting&&p.alive?this.#meeting.view(actor):null,lastExile:this.#lastExile&&{...this.#lastExile},outcome:this.#outcome&&{...this.#outcome},...(this.#skills?{sabotage:this.#skills.view(active&&p.alive)}:{}),...(this.#pistol&&p.role==='SOLDIER'?{pistol:{available:this.#pistol.unlocked&&!this.#pistol.spent&&!this.#pistol.holder,held:this.#pistol.holder===actor,spent:this.#pistol.spent}}:{}),...(this.#inspection?{inspection:{credits:this.#inspection.credits.get(actor)??0,results:(this.#inspection.results.get(actor)??[]).map(x=>({...x}))}}:{})};
   }
 }

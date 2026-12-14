@@ -16,14 +16,14 @@ async function api(path,body){
   if(!res.ok){const e=new Error(errors[data.error]??data.error??'\u8bf7\u6c42\u5931\u8d25');e.status=res.status;throw e;}return data;
 }
 function render(){
-  $('entry').hidden=!!state;$('lobby').hidden=!state;if(!state)return;
+  $('entry').hidden=!!state;$('lobby').hidden=!state;$('lab-link').hidden=!state?.lab;if(!state)return;
   $('room-code').textContent=state.code;$('count').textContent=state.players.length+'/10 \u4eba';const seats=[];
   for(let i=0;i<10;i++){
     const p=state.players[i],el=document.createElement('div');el.className='seat'+(p?'':' empty');
     if(p){const title=document.createElement('span'),status=document.createElement('small');title.textContent=p.name+(p.id===state.host?' \u00b7 \u623f\u4e3b':'')+(p.id===state.self.id?' \u00b7 \u4f60':'');status.textContent=!p.connected?'\u79bb\u7ebf':p.ready?'\u5df2\u51c6\u5907':'\u672a\u51c6\u5907';el.append(title,status);}else el.textContent='\u7a7a\u4f4d';seats.push(el);
   }
   $('players').replaceChildren(...seats);$('preference').value=state.self.preference;
-  const me=state.players.find(p=>p.id===state.self.id);$('ready').textContent=me?.ready?'\u53d6\u6d88\u51c6\u5907':'\u51c6\u5907';
+  $('ready').disabled=!!state.lab?.active;$('preference').disabled=!!state.lab?.active;const me=state.players.find(p=>p.id===state.self.id);$('ready').textContent=me?.ready?'\u53d6\u6d88\u51c6\u5907':'\u51c6\u5907';
 }
 function run(work,silent=false){
   if(silent&&pending)return Promise.resolve();pending++;
