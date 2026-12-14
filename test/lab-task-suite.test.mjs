@@ -54,3 +54,27 @@ test("password challenge clues uniquely determine an answer without disclosing t
   eq(candidates[0],data.answer);
  }
 });
+
+test("1000 seeded FULL profiles preserve all seven task challenge invariants",()=>{
+ const permutations=values=>values.length<2?[values]:values.flatMap((v,i)=>permutations([...values.slice(0,i),...values.slice(i+1)]).map(rest=>[v,...rest]));
+ for(let seed=0;seed<1000;seed++){
+  const p=createLabTaskSuite({suite:"FULL",random:seeded(seed)});
+  const wire=p.definitions.get("WIRE"),w=wire.view(wire.create(seed));
+  ok(w.left.length===3&&w.right.length===3&&new Set(w.left).size===3&&new Set(w.right).size===3);
+  eq([...w.left].sort(),[...w.right].sort());eq(w.links,[null,null,null]);
+  const password=p.definitions.get("PASSWORD"),pd=password.create(seed),pv=password.view(pd);
+  const middle=pv.clues[0].match(/^中间位是 ([0-9])$/)?.[1],ascending=pv.clues[1]==="首位小于末位";
+  const solutions=permutations(pv.digits).filter(code=>code[1]===middle&&(ascending?Number(code[0])<Number(code[2]):Number(code[0])>Number(code[2])));
+  eq(solutions.length,1);eq(solutions[0],pd.answer);ok(!pv.clues.join(" ").includes(pd.answer.join("")));
+  const search=p.definitions.get("BUG_SEARCH"),sd=search.create(seed),sv=search.view(sd);
+  ok(sv.objects.length===3&&new Set(sv.objects).size===3&&sv.objects.includes(sd.target)&&!Object.hasOwn(sv,"target"));
+  const motor=p.definitions.get("MOTOR"),md=motor.create(seed),mv=motor.view(md);
+  ok(mv.rings.length===3&&mv.index===0&&mv.rings.every(r=>r.periodMs>=200&&r.offset>=0&&r.offset<1&&r.target>=0&&r.target<1));
+  const archive=p.definitions.get("ARCHIVE"),av=archive.view(archive.create(seed));
+  ok(av.values.length===4&&av.values.every(v=>Number.isInteger(v)&&v>=0&&v<=100)&&av.center===50);
+  const pipe=p.definitions.get("PIPE"),pv2=pipe.view(pipe.create(seed));
+  ok(pv2.grid.length===9&&!pipeConnected(pv2.grid,pv2.entry,pv2.exit,true));
+  const bomb=p.emergency.view(p.emergency.create(seed));
+  ok(bomb.slot>=0&&bomb.slot<=3&&bomb.dwellMs>0&&bomb.decayPerMs>0);
+ }
+});

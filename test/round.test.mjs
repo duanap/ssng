@@ -75,3 +75,14 @@ test('task view adapters receive an isolated copy and cannot mutate authoritativ
  const next=book.step('a',first.sessionId,1,{type:'ADVANCE'},2);assert.equal(next.challenge.value,2);
  assert.equal(book.active('a',3).challenge.value,2);
 });
+
+test('task session expires exactly at TTL and an expired session cannot be revived',()=>{
+ const book=new TaskBook({tasks:[task('ttl','a')],definitions:new Map([['PIPE',makePipe()]]),eligible:()=>true,ttlMs:10});
+ const first=book.begin('a','ttl',0);
+ assert.ok(book.active('a',9));
+ assert.equal(book.active('a',10),null);
+ assert.throws(()=>book.step('a',first.sessionId,1,{type:'ROTATE',index:3},10),/TASK_EXPIRED/);
+ const next=book.begin('a','ttl',10);
+ assert.notEqual(next.sessionId,first.sessionId);
+ assert.throws(()=>book.step('a',first.sessionId,1,{type:'ROTATE',index:3},10),/TASK_SESSION/);
+});
