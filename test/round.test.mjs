@@ -28,3 +28,37 @@ test('round meeting overrun charges only post-meeting action time',()=>{const r=
 test('round task solve wins with server actions, not success flag',()=>{const r=makeRound();const s=r.beginTask('a','t',1);assert.throws(()=>r.stepTask('a',s.sessionId,1,{success:true},2),/INVALID_PIPE_ACTION/);for(let i=0;i<3;i++)r.stepTask('a',s.sessionId,i+1,{type:'ROTATE',index:i+3},3+i);assert.equal(r.phase,'ENDED');assert.deepEqual(r.view('a').progress,{completed:1,total:1});assert.equal(r.view('g').outcome.reason,'SOLDIER_TASKS');});
 test('round explicit permissions and timeout policy, no implicit parity victory',()=>{const r=makeRound({canMeet:()=>false,canEliminate:()=>false,canTask:()=>false,timeoutWinner:'SOLDIER'});assert.throws(()=>r.meet('a',{kind:'HALL'},0),/MEETING_FORBIDDEN/);assert.throws(()=>r.beginTask('a','t',0),/TASK_FORBIDDEN/);assert.throws(()=>r.eliminate('g','a',20),/ELIMINATION_FORBIDDEN/);r.tick(500000);assert.deepEqual(r.view('a').outcome,{reason:'ACTION_TIMEOUT',winner:'SOLDIER',at:480000});const parity=makeRound({},[],[{id:'a',role:'SOLDIER'},{id:'g',role:'IMPOSTOR'}]);parity.tick(1);assert.equal(parity.phase,'ACTION');parity.eliminate('g','a',20);assert.equal(parity.view('g').outcome.reason,'ALL_SOLDIERS_OUT');});
 test('reference data stays evidence-only and rejects invented geometry',()=>{const map=JSON.parse(readFileSync(new URL('../docs/data/map.reference.v0.2.json',import.meta.url),'utf8'));assert.deepEqual(validateReferenceMap(map),{roomCount:8,observedRoutes:7,interiorBranchesPending:['STORAGE','LAB'],geometryReady:false,productionAllowed:false});assert.throws(()=>validateReferenceMap({...map,geometryReady:true}),/INVALID_REFERENCE_STATUS/);assert.throws(()=>validateReferenceMap({...map,doors:[]}),/UNVERIFIED_GEOMETRY/);assert.throws(()=>validateReferenceMap({...map,interiorBranchesPending:[]}),/MISSING_INTERIOR_UNCERTAINTY/);});
+
+test('meeting deadline matrix remains private and resolves only at the exact vote deadline for 2–10 voters',()=>{
+ for(let count=2;count<=10;count++){
+  const ids=Array.from({length:count},(_,i)=>'p'+i),speakers=[...ids].reverse(),speechMs=10,voteMs=20;
+  const resolve=(voters,votes)=>{
+   const scores=new Map(voters.map(id=>[id,0]));
+   for(const target of votes.values())if(target!==null)scores.set(target,scores.get(target)+1);
+   const max=Math.max(...scores.values()),leaders=voters.filter(id=>scores.get(id)===max);
+   return max>count/2&&leaders.length===1?leaders[0]:null;
+  };
+  const policy={speechMs,voteMs,allowSelf:true,allowChange:true,earlyClose:false,resolve};
+  const m=new Meeting({voters:ids,speakers,policy,now:0});
+  policy.speechMs=999;speakers.reverse();ids.reverse();
+  m.tick(count*speechMs);
+  assert.equal(m.phase,'VOTE','count '+count);
+  const voteStart=count*speechMs,deadline=voteStart+voteMs;
+  assert.equal(m.view('p0').deadline,deadline);
+  for(const id of Array.from({length:count},(_,i)=>'p'+i)){
+   assert.equal(m.view(id).voted,false);
+   assert.ok(!Object.hasOwn(m.view(id),'votes'));
+  }
+  m.vote('p0','p1',voteStart);
+  assert.equal(m.view('p0').ownVote,'p1');
+  assert.equal(m.view('p1').ownVote,null);
+  m.vote('p0','p0',voteStart);
+  for(let i=1;i<count;i++)m.vote('p'+i,'p0',voteStart);
+  assert.equal(m.phase,'VOTE','earlyClose disabled for count '+count);
+  assert.equal(m.view('p0').ownVote,'p0');
+  assert.equal(m.view('p1').ownVote,'p0');
+  m.tick(deadline-1);assert.equal(m.phase,'VOTE');
+  m.tick(deadline);assert.equal(m.phase,'DONE');
+  assert.deepEqual(m.result,{exile:'p0',endedAt:deadline});
+ }
+});
