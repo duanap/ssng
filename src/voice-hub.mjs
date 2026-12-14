@@ -1,0 +1,50 @@
+// Per-room SFU lifecycle. Actor must originate from authenticated server context.
+import {VoiceSfu} from './voice-sfu.mjs';
+function need(ok,code){if(!ok)throw Error(code);}
+export class VoiceHub{
+ #factory;#options;#policies=new Map();#entries=new Map();#closed=false;
+ constructor({routerFactory,transportOptions}){need(typeof routerFactory==="function"&&transportOptions&&typeof transportOptions==="object","INVALID_VOICE_HUB");this.#factory=routerFactory;this.#options=transportOptions;}
+ #drop(room,entry){if(this.#entries.get(room)===entry)this.#entries.delete(room);entry.sfu?.close();}
+ sync(list){
+  if(this.#closed)return;
+  try{
+   need(Array.isArray(list)&&new Set(list.map(p=>p.room)).size===list.length&&list.every(p=>typeof p.room==="string"&&p.room&&Number.isSafeInteger(p.generation)&&p.generation>0&&Number.isSafeInteger(p.epoch)&&p.epoch>0&&Array.isArray(p.members)),"INVALID_HUB_POLICY");
+   const next=new Map(list.map(p=>[p.room,p]));
+   for(const [room,e] of this.#entries){const p=next.get(room);if(!p||p.generation!==e.generation){this.#drop(room,e);continue;}if(e.sfu)e.sfu.sync(p);}
+   this.#policies=next;
+  }catch{this.close();}
+ }
+ #check(ctx,stamp){
+  need(!this.#closed,"VOICE_UNAVAILABLE");
+  const p=this.#policies.get(ctx.room);need(p&&ctx.generation===p.generation&&ctx.epoch===p.epoch&&stamp?.generation===ctx.generation&&stamp?.epoch===ctx.epoch,"MEDIA_EPOCH");
+  need(p.members.some(m=>m.id===ctx.actor&&m.connected),"MEDIA_FORBIDDEN");return p;
+ }
+ async #entry(ctx,stamp){
+  this.#check(ctx,stamp);let e=this.#entries.get(ctx.room);
+  if(!e){
+   e={generation:ctx.generation,sfu:null,pending:null};this.#entries.set(ctx.room,e);
+   const entry=e;entry.pending=(async()=>{
+    let router;
+    try{router=await this.#factory();const p=this.#policies.get(ctx.room);need(!this.#closed&&this.#entries.get(ctx.room)===entry&&p?.generation===entry.generation,"MEDIA_REVOKED");entry.sfu=new VoiceSfu({router,transportOptions:this.#options});entry.sfu.sync(p);return entry.sfu;}
+    catch(err){if(entry.sfu)entry.sfu.close();else try{router?.close();}catch{}if(this.#entries.get(ctx.room)===entry)this.#entries.delete(ctx.room);throw err;}
+   })();
+  }
+  const s=e.sfu??await e.pending;this.#check(ctx,stamp);need(this.#entries.get(ctx.room)===e&&!s.closed,"MEDIA_REVOKED");return s;
+ }
+ async request(ctx,request){
+  need(request&&typeof request==="object"&&!Array.isArray(request)&&["JOIN","CREATE_TRANSPORT","CONNECT","PRODUCE","CONSUME","RESUME","LEAVE"].includes(request.type),"INVALID_MEDIA_REQUEST");
+  const stamp={generation:request.generation,epoch:request.epoch};this.#check(ctx,stamp);
+  if(request.type==="LEAVE"){const e=this.#entries.get(ctx.room);if(!e)return {left:true};if(!e.sfu){this.#drop(ctx.room,e);return {left:true};}return e.sfu.leave(ctx.actor,stamp);}
+  const s=await this.#entry(ctx,stamp),id=ctx.actor;let result;
+  switch(request.type){
+   case "JOIN":result=s.join(id,stamp);break;
+   case "CREATE_TRANSPORT":result=await s.createTransport(id,stamp,request.direction);break;
+   case "CONNECT":result=await s.connect(id,stamp,request);break;
+   case "PRODUCE":result=await s.produce(id,stamp,request);break;
+   case "CONSUME":result=await s.consume(id,stamp,request);break;
+   case "RESUME":result=await s.resumeConsumer(id,stamp,request);break;
+  }
+  this.#check(ctx,stamp);return result;
+ }
+ close(){if(this.#closed)return;this.#closed=true;for(const [room,e] of this.#entries)this.#drop(room,e);this.#policies.clear();}
+}

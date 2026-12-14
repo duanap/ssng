@@ -14,12 +14,31 @@ function nameOf(value) {
   return name;
 }
 export class Rooms {
-  #rooms = new Map(); #sessions = new Map(); #now; #labFactory;
+  #rooms = new Map(); #sessions = new Map(); #now; #labFactory; #mediaObserver=null;
   constructor({ now = Date.now, maxRooms = 100, offlineMs = 5000, hostTransferMs = 15000, graceMs = 90000, idleMs = 120000, labFactory = null } = {}) {
     requireThat(labFactory===null||typeof labFactory==='function','INVALID_LAB_FACTORY');this.#labFactory=labFactory;
     this.#now = now; this.maxRooms = maxRooms; this.offlineMs = offlineMs; this.hostTransferMs = hostTransferMs; this.graceMs = graceMs; this.idleMs = idleMs;
   }
   get labEnabled(){return this.#labFactory!==null;}
+  setMediaObserver(observer){
+    requireThat(observer===null||typeof observer==='function','INVALID_MEDIA_OBSERVER');
+    this.#mediaObserver=observer;this.#notifyMedia();
+  }
+  mediaPolicies(){
+    const result=[];
+    for(const room of this.#rooms.values()){
+      const p=room.match?.mediaPolicy?.();
+      if(p)result.push({room:room.code,generation:room.generation,...p});
+    }
+    return result;
+  }
+  #notifyMedia(){if(this.#mediaObserver)this.#mediaObserver(this.mediaPolicies());}
+  labMediaContext(token){
+    requireThat(this.labEnabled&&this.#mediaObserver,'NOT_FOUND',404);
+    const {room,player}=this.#auth(token);requireThat(room.match,'LAB_NOT_STARTED',409);
+    try{this.#syncLabConnections(room);room.match.tick(this.#now());const p=room.match.mediaPolicy?.();requireThat(p,'MEDIA_UNAVAILABLE',409);return {room:room.code,actor:player.id,generation:room.generation,epoch:p.epoch};}
+    finally{this.#notifyMedia();}
+  }
   #newCode() {
     for (let i = 0; i < 100; i++) {
       const code = Array.from({length: 6}, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
@@ -58,7 +77,7 @@ export class Rooms {
     const session = this.#sessions.get(tokenHash(token));
     requireThat(session, 'SESSION_EXPIRED', 401);
     const {room, player} = session;
-    if (!player.connected) { player.connected = true; room.version++; }
+    if (!player.connected) { player.connected = true; room.version++; this.#syncLabConnections(room);this.#notifyMedia(); }
     player.seen = room.lastActive = this.#now();
     this.#transfer(room);
     return session;
@@ -67,10 +86,11 @@ export class Rooms {
     return { code: room.code, version: room.version, phase: 'LOBBY', host: room.host,
       self: {id: player.id, preference: player.preference},
       players: [...room.players.values()].map(p => ({id:p.id, name:p.name, ready:p.ready, connected:p.connected})),
-      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation}}:{}) };
+      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation,voice:!!this.#mediaObserver}}:{}) };
   }
   state(token) { const {room, player} = this.#auth(token); return this.#view(room, player); }
-  command(token, command) {
+  command(token, command){try{return this.#command(token,command);}finally{this.#notifyMedia();}}
+  #command(token, command){
     requireThat(command && typeof command === 'object' && !Array.isArray(command), 'INVALID_COMMAND');
     const {room, player} = this.#auth(token);
     switch (command.type) {
@@ -104,13 +124,15 @@ export class Rooms {
   #labView(room,player,ack=null){
     return {generation:room.generation,revision:++room.revision,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state:room.match.view(player.id)};
   }
-  labState(token){
+  labState(token){try{return this.#labState(token);}finally{this.#notifyMedia();}}
+  #labState(token){
     requireThat(this.labEnabled,'NOT_FOUND',404);
     const {room,player}=this.#auth(token);
     requireThat(room.match,'LAB_NOT_STARTED',409);
     this.#syncLabConnections(room);room.match.tick(this.#now());return this.#labView(room,player);
   }
-  tickLabs(){
+  tickLabs(){try{return this.#tickLabs();}finally{this.#notifyMedia();}}
+  #tickLabs(){
     const now=this.#now();
     for(const room of this.#rooms.values())if(room.match){
       try{room.match.tick(now);}catch{this.#resetLab(room);}
@@ -122,17 +144,18 @@ export class Rooms {
     requireThat(session,'SESSION_EXPIRED',401);
     const {room,player}=session;
     requireThat(room.match&&room.generation===generation,'LAB_GENERATION',409);
-    if(!player.connected){player.connected=true;room.version++;this.#syncLabConnections(room);}
+    if(!player.connected){player.connected=true;room.version++;this.#syncLabConnections(room);this.#notifyMedia();}
     player.seen=room.lastActive=this.#now();
     return this.#labView(room,player);
   }
-  labInput(token,body){
+  labInput(token,body){try{return this.#labInput(token,body);}finally{this.#notifyMedia();}}
+  #labInput(token,body){
     requireThat(this.labEnabled,'NOT_FOUND',404);
     const {room,player}=this.#auth(token),now=this.#now();
     requireThat(room.match&&body?.generation===room.generation,'LAB_GENERATION',409);
     requireThat(Number.isSafeInteger(body.seq)&&body.seq>=0&&[body.x,body.z,body.yaw].every(Number.isFinite),'INVALID_MOVEMENT');
     requireThat(now-(player.lastInputAt??-Infinity)>=30,'INPUT_RATE',429);
-    player.lastInputAt=now;
+    player.lastInputAt=now;this.#syncLabConnections(room);
     try{
       room.match.command(player.id,{type:'MOVE',seq:body.seq,x:body.x,z:body.z,yaw:body.yaw},now);
     }catch(err){
@@ -141,7 +164,8 @@ export class Rooms {
     }
     return {generation:room.generation,ackSeq:room.match.view(player.id).spatial.self.ackSeq};
   }
-  labCommand(token,command){
+  labCommand(token,command){try{return this.#labCommand(token,command);}finally{this.#notifyMedia();}}
+  #labCommand(token,command){
     requireThat(this.labEnabled,'NOT_FOUND',404);
     requireThat(command&&typeof command==='object'&&!Array.isArray(command),'INVALID_COMMAND');
     const {room,player}=this.#auth(token);
@@ -188,7 +212,8 @@ export class Rooms {
     const id = next?.id ?? host?.id ?? null;
     if (room.host !== id) {room.host = id; room.version++;}
   }
-  sweep() {
+  sweep(){try{return this.#sweep();}finally{this.#notifyMedia();}}
+  #sweep(){
     const now = this.#now();
     for (const room of this.#rooms.values()) {
       for (const p of room.players.values()) {

@@ -127,6 +127,7 @@ export class MatchSession {
     }
     this.#sync();return {ack,state:this.view(actor)};
   }
+  mediaPolicy(){return this.#communication?.mediaPolicy()??null;}
   view(actor){
     const round=this.#round.view(actor),distance=this.#policy.visibleDistance(round);
     ensure(Number.isFinite(distance)&&distance>=0,"INVALID_VIEW");

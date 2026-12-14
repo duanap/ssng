@@ -36,3 +36,17 @@ New policy-driven game abilities: progress-unlocked one-use pistol, private body
 ## Stage 5: interactive loopback lab
 
 `npm run lab` launches the engineering service on localhost (Node 22+, no dependencies). Open http://127.0.0.1:8080 in two separate tabs; create/join the same room, prepare, then follow **本机联机测试** in each tab. Start the engineering round as host. The responsive test page supports touch movement and yaw input, visible-player position telemetry, wire and emergency meter interactions, meeting/voting, text and notes, and results. Dedicated movement packets and 20 Hz target NDJSON snapshots replace command-by-command movement in this lab. It does not render the official map, a 3D camera, character models or final HUD; it is not publicly playable. See [engineering lab](docs/ENGINEERING_LAB.md).
+
+## Stage 6: scene and voice adapters (experimental)
+
+The original map is still evidence-only. `src/scene-candidate.mjs` checks measured candidate topology, collision clearance, task/station evidence, spawns and passage graph without granting release permission. `public/camera-rig.js` supplies the obstruction-aware third-person boom. Optional `client3d/` implements Vue and Three.js with a reviewed SHA-256 manifest/GLB boundary; no official-map substitute or approved model is included. It is not mounted in the lab or normal game. See [scene package](docs/SCENE_PACKAGE.md).
+
+Optional loopback SFU experiment (dependencies are not required for ordinary `npm run lab`):
+
+```sh
+npm --prefix media install
+npm --prefix media run build
+npm run voice:lab
+```
+
+Open the lobby at http://127.0.0.1:8080 in independent tabs, enter the lab, start a test round and enable voice. Microphone capture requires a separate explicit gesture and current speaking permission. See [voice lab](docs/VOICE_LAB.md). Actual dependency installation, worker/audio/media and browser checks are pending; do not expose these endpoints publicly.

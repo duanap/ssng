@@ -1,0 +1,27 @@
+# 本机 SFU 语音实验（0.6.0-dev）
+
+可选实验，不改变普通无依赖启动。采用 mediasoup 3.34.1 / mediasoup-client 3.26.0 的公开 API；依赖版本已核对公开包信息，当前环境未成功安装。没有生成 lockfile 或构建产物。Node.js 22+，实际 mediasoup worker 安装要求、系统库及音频设备需要另行验证。
+
+## 本地启动
+
+```sh
+npm --prefix media install
+npm --prefix media run build
+npm run voice:lab
+```
+
+HTTP 默认 127.0.0.1:8080；媒体 WebRtcServer 仅绑定 127.0.0.1 的 UDP/TCP 44444（SSNG_VOICE_PORT 可在本机调整）。普通 npm start / npm run lab 不加载 mediasoup，不暴露语音 API 和 bundle。禁止反向代理或公网暴露；NODE_ENV=production 继续拒绝启动。
+
+两个独立浏览器会话创建/加入同一房间，准备后进入本机联机测试，房主开局。实验语音按钮只在 voice lab 对局可用；启用语音不会申请麦克风。当前发言者必须再主动点击开启麦克风。会议阶段改变、对局重置或进入后台会关闭旧音轨及播放；权限改变后重新协商，麦克风需要重新点击。拒绝麦克风时仍可使用文字。
+
+## 信令和权限
+
+POST /api/lab/voice 使用房间 Bearer 会话；body 含 type、generation、epoch。actor、room 和 ACL 只从 Rooms.labMediaContext 取得，不信任客户端指定。可用 JOIN、CREATE_TRANSPORT、CONNECT、PRODUCE、CONSUME、RESUME、LEAVE。生产者仅 audio，禁用 SCTP；订阅按允许的 owner 选择而非任意 producerId。每玩家每方向至多一个 transport、一个 producer、每允许对象一个 consumer。服务器 consumer 初始暂停，浏览器创建对应接收端后再 RESUME。
+
+VoiceHub 每个对局独立 router，VoiceSfu 以 generation/epoch 为授权围栏。Rooms 在规则状态和在线状态改变后同步可信 ACL；阶段切换先关闭旧资源、再允许新资源。异步创建晚到的资源关闭，过期消息拒绝；重开或退房销毁 router。媒体 worker 死亡关闭 hub 与服务。当前保守实现为每次 epoch 更新重建媒体连接，尚未测量会议语音切换耗时。
+
+## 验收边界
+
+本轮用模拟 mediasoup router/transport 与模拟浏览器 Device、媒体轨道验证信令和撤权逻辑；未实际安装、构建或启动真实 worker，也未验证音频包、浏览器麦克风、ICE/DTLS、音频自动播放、TURN、iOS 或 Android。coturn、公网部署、语音质量与长时稳定性仍待正式实现和验收。没有录音、不持久化语音内容。
+
+技术资料： https://mediasoup.org/documentation/v3/communication-between-client-and-server/ 、 https://mediasoup.org/documentation/v3/mediasoup/api/ 、 https://mediasoup.org/documentation/v3/mediasoup-client/api/ 。

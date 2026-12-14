@@ -51,6 +51,9 @@ export class Communication {
     if(text)notes.set(target,text);else notes.delete(target);
     this.#notes.set(id,notes);
   }
+  mediaPolicy(){
+    return {epoch:this.#epoch,members:[...this.#players.values()].map(p=>({id:p.id,connected:p.connected,publish:p.connected&&this.#senders.has(p.id),subscribe:p.connected?[...this.#senders].filter(id=>this.canSubscribe(p.id,id,this.#epoch)):[]}))};
+  }
   view(id){
     this.#known(id);
     const connected=this.#players.get(id).connected;

@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.5.0-dev",
+  "version": "0.6.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node --test",
-    "check": "node --check src/auxiliary.mjs && node --check src/communication.mjs && node --check src/lab-fixture.mjs && node --check src/lab-stream.mjs && node --check src/map-reference.mjs && node --check src/match-session.mjs && node --check src/meeting.mjs && node --check src/movement.mjs && node --check src/room-stream.mjs && node --check src/rooms.mjs && node --check src/round.mjs && node --check src/rules.mjs && node --check src/sabotage.mjs && node --check src/server.mjs && node --check src/spatial.mjs && node --check src/task-mechanics.mjs && node --check src/tasks.mjs && node --check public/app.js && node --check public/lab-client.js && node --check public/lab.js && node --check public/stream.js && node --test",
-    "lab": "node src/server.mjs --lab"
+    "check": "node --check client3d/game-scene.mjs && node --check client3d/index.mjs && node --check client3d/scene-package.mjs && node --check client3d/three-scene.mjs && node --check media/browser-entry.mjs && node --check media/runtime.mjs && node --check media/voice-client.mjs && node --check public/app.js && node --check public/camera-rig.js && node --check public/lab-client.js && node --check public/lab.js && node --check public/stream.js && node --check src/auxiliary.mjs && node --check src/communication.mjs && node --check src/lab-fixture.mjs && node --check src/lab-stream.mjs && node --check src/map-reference.mjs && node --check src/match-session.mjs && node --check src/meeting.mjs && node --check src/movement.mjs && node --check src/room-stream.mjs && node --check src/rooms.mjs && node --check src/round.mjs && node --check src/rules.mjs && node --check src/sabotage.mjs && node --check src/scene-candidate.mjs && node --check src/server.mjs && node --check src/spatial.mjs && node --check src/task-mechanics.mjs && node --check src/tasks.mjs && node --check src/voice-hub.mjs && node --check src/voice-sfu.mjs && node --test",
+    "lab": "node src/server.mjs --lab",
+    "voice:lab": "node src/server.mjs --voice-lab"
   }
 }

@@ -1,0 +1,19 @@
+{
+  "name": "ssng-scene-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "scripts": {
+    "build": "esbuild index.mjs --bundle --format=esm --platform=browser --target=es2022 --external:vue --outfile=dist/scene.mjs"
+  }
+}

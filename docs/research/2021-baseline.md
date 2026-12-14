@@ -19,3 +19,11 @@ G1-G5 remain closed. Still needed: same-version complete walkthrough, actual doo
 
 - S20: [April 26 contemporaneous pistol guide](https://www.18183.com/hpjy/202104/3359247.html) and [April 27 guide](https://www.18183.com/hpjy/202104/3361132.html) describe a task-unlocked pickup that appears on the map. The April 16 overview states only an unspecified progress threshold. The secondary articles mention five tasks without settling team/personal progress, total assignment, holder death or placement policy. Implemented pickup/consumption rules remain explicit fixture conventions; exact thresholds and station selection are not frozen.
 - S03/S02: monitor reports region occupancy, and the June update adds inspection. The code can gate the inspection credit on discovery or report, expose it only to its owner and expire it according to policy; this does not establish the original grant timing or who may be inspected. Passage graph/placement and the three missing task interactions remain unverified. No screenshot anchors were converted into metric geometry.
+
+## Stage 6 evidence leads (not frame-reviewed)
+
+- S21: [April 16, 2021 Xiaomi video listing: new underground base](https://game.xiaomi.com/viewpoint/1182132099_1618506241565_3), publication date April 16, 2021. Video page metadata only.
+- S22: [April 24 Bilibili gameplay listing](https://www.bilibili.com/video/BV1T54y1j7gB/), publication date April 24, 2021. Video page metadata only.
+- S23: [April 28 YouTube gameplay recording listing](https://www.youtube.com/watch?v=sDtOtwSilH8), publication date April 28, 2021. Video page metadata only.
+
+The actual footage could not be viewed frame-by-frame in this environment. These are research leads, not measurements or verified paths. The contemporaneous release notice confirms the room/task names but not the remaining medicine/archive/lab interactions. The map reference remains unchanged; no coordinates or task mechanics were fabricated. A measured-candidate validator and a review-gated renderer are now available to ingest future actual evidence, but no G/R evidence gate has been closed.

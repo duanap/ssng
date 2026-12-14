@@ -16,7 +16,7 @@
 <section><h2>任务与目标</h2><div id="objectives"></div><div id="tasks"></div><div id="bombs"></div><div id="task-panel" hidden><h3 id="task-title"></h3><div id="challenge"></div><button id="cancel-task">关闭任务</button></div></section>
 <section id="meeting" hidden><h2>会议与投票</h2><p id="meeting-status"></p><div id="votes" class="row"></div></section>
 <section id="result" hidden><h2>对局结果</h2><p id="outcome"></p></section>
-<section><h2>会议文字与私人笔记</h2><p id="communication-status"></p><div id="messages" role="log" aria-live="polite"></div><form id="text-form" class="row"><input id="text" maxlength="180" placeholder="当前发言人可发言" autocomplete="off" aria-label="文字发言"><button id="send-text">发送</button></form><form id="note-form" class="row"><select id="note-target" aria-label="标记玩家"></select><input id="note" maxlength="180" placeholder="仅自己可见，清空后保存可删除" aria-label="私人笔记"><button>保存</button></form><div id="notes"></div></section>
+<section id="voice-panel" hidden><h2>实验语音</h2><p id="voice-status" role="status">语音未开启</p><div class="row"><button id="voice-toggle">启用语音</button><button id="voice-mic" disabled>开启麦克风</button></div><div id="voice-audio"></div><p>只在当前发言权限允许时申请麦克风；关闭或离开页面会停止音轨。</p></section><section><h2>会议文字与私人笔记</h2><p id="communication-status"></p><div id="messages" role="log" aria-live="polite"></div><form id="text-form" class="row"><input id="text" maxlength="180" placeholder="当前发言人可发言" autocomplete="off" aria-label="文字发言"><button id="send-text">发送</button></form><form id="note-form" class="row"><select id="note-target" aria-label="标记玩家"></select><input id="note" maxlength="180" placeholder="仅自己可见，清空后保存可删除" aria-label="私人笔记"><button>保存</button></form><div id="notes"></div></section>
 </div>
 </div>
 </section>

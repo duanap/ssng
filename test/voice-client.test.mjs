@@ -1,0 +1,30 @@
+import test from 'node:test';
+import {VoiceClient} from '../media/voice-client.mjs';
+function ok(v){if(!v)throw Error("assertion failed");}
+function eq(a,b){if(JSON.stringify(a)!==JSON.stringify(b))throw Error("expected "+JSON.stringify(b)+" got "+JSON.stringify(a));}
+async function rejects(fn,c){let e;try{await fn();}catch(err){e=err;}ok(e?.message===c);}
+function clientFixture(){
+ const calls=[],tracks=[],resources=[],sinks=[],status=[];let captureFn=null,producers=[],publish=true,epoch=1;
+ const makeTrack=()=>{const t={kind:"audio",stopped:false,stop(){this.stopped=true;}};tracks.push(t);return t;};
+ const stream=()=>{const t=makeTrack();return {getAudioTracks:()=>[t],getTracks:()=>[t]};};
+ const makeResource=extra=>{const r={closed:false,close(){this.closed=true;},...extra};resources.push(r);return r;};
+ const transport=opts=>{
+  const handlers={};return makeResource({id:opts.id,on(name,fn){handlers[name]=fn;},async produce({track}){
+   await new Promise((r,j)=>handlers.connect({dtlsParameters:{}},r,j));const p=await new Promise((r,j)=>handlers.produce({kind:"audio",rtpParameters:{}},r,j));return makeResource({id:p.id,track});
+  },async consume(info){await new Promise((r,j)=>handlers.connect({dtlsParameters:{}},r,j));return makeResource({id:info.id,track:makeTrack()});}});
+ };
+ const client=new VoiceClient({call:async q=>{
+  calls.push({...q});
+  if(q.type==="JOIN")return {generation:1,epoch,publish,routerRtpCapabilities:{},producers};
+  if(q.type==="CREATE_TRANSPORT")return {id:q.direction};
+  if(q.type==="PRODUCE")return {id:"producer"};
+  if(q.type==="CONSUME")return {id:"consumer",kind:"audio",producerId:producers.find(p=>p.owner===q.owner)?.id,rtpParameters:{}};
+  return {};
+ },deviceFactory:()=>({load:async()=>{},canProduce:k=>k==="audio",recvRtpCapabilities:{},createSendTransport:transport,createRecvTransport:transport}),capture:async opts=>{eq(opts.video,false);return captureFn?captureFn():stream();},audioSink:(track,owner)=>{const s={owner,disposed:false};sinks.push(s);return ()=>{s.disposed=true;};},notify:s=>status.push(s)});
+ function policy({e=1,p=true,sub=[]}={}){epoch=e;publish=p;client.update({generation:1,epoch:e,publish:p,subscribe:sub});}
+ return {client,calls,tracks,resources,sinks,status,policy,stream,setCapture:fn=>{captureFn=fn;},setProducers:p=>{producers=p;}};
+}
+test("microphone only requested explicitly, audio-only and leave closes tracks",async()=>{const f=clientFixture();f.policy();await f.client.enable();eq(f.tracks.length,0);await f.client.startMicrophone();ok(f.client.microphone&&f.tracks.length===1);ok(f.calls.some(c=>c.type==="PRODUCE"&&c.kind==="audio"));await f.client.disable();ok(f.tracks.every(t=>t.stopped)&&f.resources.every(r=>r.closed)&&!f.client.enabled);});
+test("epoch revoke during delayed permission request stops late microphone track",async()=>{const f=clientFixture();f.policy();await f.client.enable();let resolve;f.setCapture(()=>new Promise(r=>resolve=r));const p=f.client.startMicrophone();f.policy({e:2,p:false});const stream=f.stream();resolve(stream);await rejects(()=>p,"VOICE_REVOKED");ok(stream.getTracks()[0].stopped&&!f.client.microphone);ok(!f.calls.some(c=>c.type==="PRODUCE"));});
+test("receiver consumes only allowed audio, resumes after local setup, revokes immediately",async()=>{const f=clientFixture();f.setProducers([{owner:"a",id:"p1"},{owner:"hidden",id:"p2"}]);f.policy({p:false,sub:["a"]});await f.client.enable();eq(f.calls.filter(c=>c.type==="CONSUME").map(c=>c.owner),["a"]);eq(f.sinks.map(s=>s.owner),["a"]);ok(f.calls.findIndex(c=>c.type==="CONNECT")<f.calls.findIndex(c=>c.type==="RESUME"));f.policy({e:2,p:false});ok(f.sinks.every(s=>s.disposed)&&f.resources.every(r=>r.closed));await rejects(()=>f.client.startMicrophone(),"MICROPHONE_FORBIDDEN");});
+test("stale policy ignored, same epoch conflict shuts down",async()=>{const f=clientFixture();f.policy({e:2,p:true});await f.client.enable();await f.client.startMicrophone();eq(f.client.update({generation:1,epoch:1,publish:false,subscribe:[]}),false);ok(f.client.microphone);let caught=false;try{f.client.update({generation:1,epoch:2,publish:false,subscribe:[]});}catch(e){caught=e.message==="VOICE_POLICY_CONFLICT";}ok(caught&&f.tracks.every(t=>t.stopped)&&!f.client.enabled);});
