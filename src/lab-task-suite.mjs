@@ -15,7 +15,7 @@ export function createLabTaskSuite({suite="QUICK",random=randomInt}={}){
  const types=["WIRE"];
  if(suite!=="QUICK"){
   types.push("PASSWORD","PIPE","BUG_SEARCH","MOTOR","ARCHIVE");
-  definitions.set("PASSWORD",passwordDefinition({makeChallenge:()=>{const digits=shuffled(["0","1","2","3","4","5","6","7","8","9"],random).slice(0,3),answer=shuffled(digits,random);return {digits,answer,clues:answer.map((d,i)=>"第 "+(i+1)+" 位："+d)};},submitMode:"CONFIRM",minGapMs:50}));
+  definitions.set("PASSWORD",passwordDefinition({makeChallenge:()=>{const digits=shuffled(["0","1","2","3","4","5","6","7","8","9"],random).slice(0,3),answer=shuffled(digits,random);return {digits,answer,clues:["中间位是 "+answer[1],answer[0]<answer[2]?"首位小于末位":"首位大于末位"]};},submitMode:"CONFIRM",minGapMs:50}));
   // Three-by-three engineering puzzle. The shape and ports are not historical measurements.
   definitions.set("PIPE",pipeDefinition({solution:[12,0,0,3,10,12,0,0,3],entry:0,exit:2,requireAll:true,rand:random}));
   definitions.set("BUG_SEARCH",searchDefinition({makeChallenge:()=>{const objects=shuffled(["toy1","toy2","toy3"],random),index=random(3);need(Number.isInteger(index)&&index>=0&&index<3,"INVALID_RANDOM");return {objects,target:objects[index]};},minGapMs:50}));

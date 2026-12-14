@@ -36,7 +36,7 @@ export class TaskBook {
     const session = {id:randomBytes(18).toString('base64url'),task,definition,data,seq:0,now,expires:now+this.#ttl,done:false,ack:null};
     const view = this.#view(session); this.#sessions.set(actor,session); return view;
   }
-  #view(s) { return {sessionId:s.id,taskId:s.task.id,seq:s.seq,expires:s.expires,done:s.done,challenge:copy(s.definition.view(s.data))}; }
+  #view(s) { return {sessionId:s.id,taskId:s.task.id,seq:s.seq,expires:s.expires,done:s.done,challenge:copy(s.definition.view(copy(s.data)))}; }
   step(actor,sessionId,seq,action,now) {
     const s = this.#sessions.get(actor);
     ensure(s && s.id===sessionId,'TASK_SESSION'); this.#assertEligible(actor,s.task,now);

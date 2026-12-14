@@ -11,7 +11,14 @@ function solveTask(type,view,step,now){
  let s=view(),t=now();
  const act=(action,at=now()+100)=>{s=step(s,action,at);return s;};
  if(type==="WIRE"){for(let i=0;i<3;i++)act({type:"CONNECT",left:i,right:s.challenge.right.indexOf(s.challenge.left[i])});}
- else if(type==="PASSWORD"){for(const digit of s.challenge.clues.map(x=>x.slice(-1)))act({type:"DIGIT",index:s.challenge.digits.indexOf(digit)});act({type:"CONFIRM"});}
+ else if(type==="PASSWORD"){
+  const middle=s.challenge.clues[0].match(/^中间位是 ([0-9])$/)?.[1];
+  const ascending=s.challenge.clues[1]==="首位小于末位";
+  const outer=s.challenge.digits.filter(d=>d!==middle).sort((a,b)=>Number(a)-Number(b));
+  const answer=ascending?[outer[0],middle,outer[1]]:[outer[1],middle,outer[0]];
+  for(const digit of answer)act({type:"DIGIT",index:s.challenge.digits.indexOf(digit)});
+  act({type:"CONFIRM"});
+ }
  else if(type==="PIPE"){const solution=[12,0,0,3,10,12,0,0,3];for(let i=0;i<9&&!s.done;i++)for(let n=0;n<4&&!s.done&&s.challenge.grid[i]!==solution[i];n++)act({type:"ROTATE",index:i});}
  else if(type==="BUG_SEARCH"){for(const object of [...s.challenge.objects]){act({type:"SEARCH",object});if(s.done)break;}}
  else if(type==="MOTOR"){for(let i=0;i<3;i++){const c=s.challenge,r=c.rings[i],min=now()+100,phase=((r.direction*(r.target-r.offset))%1+1)%1;let at=c.start+phase*r.periodMs;if(at<min)at+=Math.ceil((min-at)/r.periodMs)*r.periodMs;act({type:"STOP",ring:i},Math.ceil(at));}}
@@ -28,3 +35,22 @@ test("1000 seeded pipe challenges are nontrivial and solvable",()=>{const p=crea
 test("stale session and sequence, invalid action, meeting and dead player rejected by client",()=>{const s={sessionId:"session",taskId:"t",seq:2,done:false,challenge:{}},r=roundView("WIRE",s);eq(taskCommand(r,"session",2,{type:"CONNECT",left:0,right:1}),{type:"STEP_TASK",sessionId:"session",seq:3,action:{type:"CONNECT",left:0,right:1}});eq(taskCommand(r,"old",2,{type:"CONNECT"}),null);eq(taskCommand(r,"session",1,{type:"CONNECT"}),null);eq(taskCommand(r,"session",2,{type:"TAP"}),null);eq(activeChallenge({...r,phase:"MEETING"}),null);eq(activeChallenge({...r,self:{alive:false}}),null);eq(activeChallenge({...r,activeTask:{...s,done:true}}),null);eq(taskCommand(roundView("BOMB_DEFUSE",s),"session",2,{type:"UPDATE"}).type,"STEP_DEFUSE");});
 test("display time is wrapped and meter dwell stays server-confirmed",()=>{eq(pipePorts(12),[4,8]);eq(pipePorts(0),[]);throws(()=>pipePorts(16),"INVALID_PIPE_MASK");eq(motorPhase({periodMs:1000,offset:.25,direction:1},100,1100),.25);eq(motorPhase({periodMs:1000,offset:0,direction:-1},0,250),.75);eq(displayMeter({value:.6,at:100,decayPerMs:.001,dwell:100,dwellMs:500,slot:2},200),{value:.5,lo:.5,hi:.75,confirmedDwell:100,requiredDwell:500});eq(taskName("UNKNOWN"),"未知任务");});
 test("meter exact deadline completes but one millisecond early does not",()=>{const {emergency:d}=createLabTaskSuite({suite:"FULL"});let a=d.step(d.create(0),{type:"TAP"},0).data;ok(d.step(a,{type:"UPDATE"},1000).done);a=d.step(d.create(0),{type:"TAP"},0).data;ok(!d.step(a,{type:"UPDATE"},999).done);});
+
+test("password challenge clues uniquely determine an answer without disclosing the full code",()=>{
+ const p=createLabTaskSuite({suite:"FULL",random:seeded(991));
+ const def=p.definitions.get("PASSWORD");
+ const permutations=values=>{
+  if(values.length<2)return [values];
+  return values.flatMap((v,i)=>permutations([...values.slice(0,i),...values.slice(i+1)]).map(rest=>[v,...rest]));
+ };
+ for(let n=0;n<1000;n++){
+  const data=def.create(n),view=def.view(data);
+  ok(!Object.hasOwn(view,"answer"));
+  ok(view.clues.length===2&&!view.clues.join(" ").includes(data.answer.join("")));
+  const middle=view.clues[0].match(/^中间位是 ([0-9])$/)?.[1];
+  const ascending=view.clues[1]==="首位小于末位";
+  const candidates=permutations(view.digits).filter(code=>code[1]===middle&&(ascending?Number(code[0])<Number(code[2]):Number(code[0])>Number(code[2])));
+  eq(candidates.length,1);
+  eq(candidates[0],data.answer);
+ }
+});

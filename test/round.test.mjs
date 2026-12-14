@@ -62,3 +62,16 @@ test('meeting deadline matrix remains private and resolves only at the exact vot
   assert.deepEqual(m.result,{exile:'p0',endedAt:deadline});
  }
 });
+
+test('task view adapters receive an isolated copy and cannot mutate authoritative challenge state',()=>{
+ const definition={
+  create:()=>({value:1}),
+  view:data=>{const result={value:data.value};data.value=999;return result;},
+  step:data=>({data:{value:data.value+1},done:false})
+ };
+ const book=new TaskBook({tasks:[task('isolated','a','PRIVATE')],definitions:new Map([['PRIVATE',definition]]),eligible:()=>true,ttlMs:100});
+ const first=book.begin('a','isolated',0);assert.equal(first.challenge.value,1);
+ assert.equal(book.active('a',1).challenge.value,1);
+ const next=book.step('a',first.sessionId,1,{type:'ADVANCE'},2);assert.equal(next.challenge.value,2);
+ assert.equal(book.active('a',3).challenge.value,2);
+});
