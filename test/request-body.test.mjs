@@ -67,3 +67,28 @@ test('native HTTP drains an oversized chunked body and reuses the same keep-aliv
  const healthy=await send('/health');
  assert.equal(healthy.status,200);assert.equal(rejected.remotePort,healthy.remotePort);
 });
+
+test('native HTTP drains an unsupported media type and keeps the connection reusable',{timeout:8000},async t=>{
+ const server=createServer(async(req,res)=>{
+  if(req.url==='/health'){res.writeHead(200);res.end('ok');return;}
+  try{await readJson(req,4096);res.writeHead(200);res.end('accepted');}
+  catch(e){res.writeHead(e.status??500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:e.code??'INTERNAL_ERROR'}));}
+ });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ const agent=new Agent({keepAlive:true,maxSockets:1});
+ t.after(async()=>{agent.destroy();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+ const rejected=await new Promise((resolve,reject)=>{
+  const req=httpRequest({host:'127.0.0.1',port:server.address().port,path:'/wrong',method:'POST',agent,headers:{'Content-Type':'text/plain','Transfer-Encoding':'chunked'}},res=>{
+   let body='';res.setEncoding('utf8');res.on('data',part=>body+=part);res.on('end',()=>resolve({status:res.statusCode,body,remotePort:req.socket.remotePort}));
+  });
+  req.on('error',reject);req.write('not json');req.end();
+ });
+ assert.equal(rejected.status,415);assert.deepEqual(JSON.parse(rejected.body),{error:'JSON_REQUIRED'});
+ const healthy=await new Promise((resolve,reject)=>{
+  const req=httpRequest({host:'127.0.0.1',port:server.address().port,path:'/health',agent},res=>{
+   res.resume();res.on('end',()=>resolve({status:res.statusCode,remotePort:req.socket.remotePort}));
+  });
+  req.on('error',reject);req.end();
+ });
+ assert.equal(healthy.status,200);assert.equal(rejected.remotePort,healthy.remotePort);
+});
