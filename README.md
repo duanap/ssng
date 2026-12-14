@@ -111,3 +111,7 @@ Lobby stream takeover now explicitly stops the old client's retry/poll/command q
 ## Stage 15: open/hidden exile modes
 
 The host can select OPEN or HIDDEN in the loopback engineering lab; server locks it for that generation and projects only the authorized exile result. Both lab and Vue HUD display it without inferring living roles. No task/map/asset release gate changes. Focused test command: `npm run test:exile`. See docs/EXILE_MODE.md and docs/research/2021-baseline.md for source-version limitations and actual validation.
+
+## Stage 16: offline scene and actor bundle intake
+
+Run `npm run scene:verify -- /path/to/candidate` to audit map.json, actor.json and both embedded GLBs. The read-only structural report binds all four actual SHA-256 digests and never authorizes rendering or production. A separate trusted review plus matching server binding is required for the new prepareReviewedScene host adapter. No original map, actor model or approval is included. See docs/SCENE_INTAKE.md.

@@ -1,20 +1,20 @@
-# SSNG engineering status: 2026-12-14 / stage 15
+# SSNG engineering status: 2026-12-14 / stage 16
 
-Development branch only. No invented original map/remaining tasks, generated visual references, paid GitHub features, GitHub Actions, main merge or deployment. Formal START and production startup remain blocked.
+Development branch only. No original-map substitute, generated visuals, paid GitHub feature, Actions, main merge or deployment. Formal START and production startup remain blocked.
 
 ## Implemented
 
-- Explicit host-only OPEN/HIDDEN exile disclosure option for the engineering lab. Room stores mode per generation, resets it on teardown, validates before creating a match, keeps older API callers on HIDDEN. UI defaults OPEN.
-- Existing authoritative Round.revealExile policy now wired to selected mode. Public/private state retains current rules, role allocation, voting, promotion and outcome. OPEN reveals the exiled role only; HIDDEN reveals only id. Both legacy lab and Vue HUD show the authorized announcement and mode; no roster-based inference.
-- Evidence: April 14 official mode announcement, April 16 exile disclosure overview, July 26 secondary explicit mode distinction. Later evidence is not the same client build. Exact role display (especially spy), remaining counts and original UI remain unverified; R03 partially supported, not closed. No progress on the two name-only tasks or measured geometry.
+- Dependency-free read-only scene package CLI: map.json, actor.json and two local GLBs; validates exact byte length and SHA-256, path constraints, measured-candidate structure, default-scene mesh reachability and declared actor skin/animation references. Report is STRUCTURAL_ONLY, renderAllowed=false, productionAllowed=false. No approval generated.
+- Separate trusted review binds all four files. New prepareReviewedScene calls existing actor factory only after intake, optional explicit MobileGame host integration, host-owned disposal. New combined bundle requires matching actor manifest/asset hashes in server scene binding as well as prior map/generation checks. Existing lab has no sceneBinding and still loads no scene. No authorized real assets supplied.
+- Shared GLB document reader, preserve inspectGlb API, fix readReviewedMap Buffer slice/shared backing allocation issue. No claim of complete glTF conformance or actual rendering.
+- Rechecked historical April sources. No verified new operation sequence for medicine or experiment restart; no measured geometry. Seven engineering task interactions remain. G1–G5 unchanged.
 
 ## Actual verification
 
-- Native Node.js 22.16.0: **4/4** new pure display cases pass. Both exact local Git blobs match committed files (docs/EXILE_MODE.md).
-- Connector JS: **5/5** new mode integration tests, **15/15** existing lab/full/extended tests pass. Actual domain modules with deterministic crypto/clone substitutes; not native network or browser execution.
-- 24 distinct cases executed this round. 11 new root cases (5 room, 4 display, 2 native HTTP). Prior stage 14 documented 190 root + 3 optional: now 201 root / 204 total declared, not all passed. Two new HTTP cases are source only. Full npm run check not re-executed because current local filesystem retains only partial checkout; npm ping returned EAI_AGAIN. No optional dependencies installed and no real browser/media/physics pass.
-- Syntax of changed JS checked by connector JS parser; the native helper also passed node --check. See docs/EXILE_MODE.md.
+- Native Node.js 22.16.0: **12/12 pass** (8 new scene bundle cases, 4 stage-15 display regressions); real SHA-256 and local CLI process/file checks. The GLBs are structural JSON-only synthetic unit fixtures, not drawable assets. Seven exact local blobs matched candidate tree, listed in docs/SCENE_INTAKE.md.
+- Connector JS: **8/8 HUD cases pass** (1 new actor-binding case, 7 existing); actual pure modules, no browser. 20 distinct executed cases this round. No actual Three.js model load or WebGL rendering.
+- Stage 15 declared 201 root + 3 optional. Stage 16 adds 9 root (8 bundle + 1 HUD): **210 root / 213 total declared**, not all executed. Full npm run check remains pending; reconstructed subset only. GitHub/npm DNS unavailable and no optional dependency installation/build. Actual voice/socket/physics/browser/phone acceptance pending.
 
 ## Remaining
 
-Complete original map and remaining two original task interactions; resolve evidence for exact modes; build real Vue/Three.js/Socket.IO/mediasoup/Rapier runtime, run actual device and media acceptance. Need usable repository/package access and same-version recordings/measurements. Do not equate engineering lab with a finished original replica.
+Original measured map and the two task mechanics require same-version footage/measurements; independent/licensed assets after review. Real dependency builds and runtime acceptance remain blocked. See docs/SCENE_INTAKE.md for concrete inputs and limitations.

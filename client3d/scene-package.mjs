@@ -4,7 +4,7 @@ function need(ok,code){if(!ok)throw Error(code);}
 
 function bytesOf(v){if(v instanceof ArrayBuffer)return new Uint8Array(v);if(v instanceof Uint8Array)return v;throw Error("INVALID_BYTES");}
 
-export function inspectGlb(input,decode){
+export function readGlbDocument(input,decode){
  const b=bytesOf(input);need(b.byteLength>=20&&b.byteLength<=30_000_000&&typeof decode==="function","INVALID_GLB");
  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
  need(v.getUint32(0,true)===0x46546c67&&v.getUint32(4,true)===2&&v.getUint32(8,true)===b.byteLength,"INVALID_GLB_HEADER");
@@ -21,15 +21,17 @@ export function inspectGlb(input,decode){
  need(Array.isArray(json.buffers??[])&&(json.buffers??[]).length<=1&&(json.buffers??[]).every(x=>!Object.hasOwn(x,"uri")&&Number.isSafeInteger(x.byteLength)&&x.byteLength>0&&x.byteLength<=binary&&binary-x.byteLength<4),"EXTERNAL_GLB_BUFFER");
  need(Array.isArray(json.images??[])&&(json.images??[]).every(x=>!Object.hasOwn(x,"uri")&&Number.isInteger(x.bufferView)&&x.bufferView>=0&&["image/png","image/jpeg","image/webp"].includes(x.mimeType)),"EXTERNAL_GLB_IMAGE");
  need(!(json.extensionsRequired??[]).some(x=>!["KHR_lights_punctual","KHR_materials_unlit","KHR_materials_emissive_strength","KHR_texture_transform"].includes(x)),"UNSUPPORTED_GLB_EXTENSION");
- return {scenes:json.scenes.length,bytes:b.byteLength};
+ return {json,bytes:b.byteLength,binaryBytes:binary};
 }
+export function inspectGlb(input,decode){const doc=readGlbDocument(input,decode);return {scenes:doc.json.scenes.length,bytes:doc.bytes};}
 
 async function sha256(bytes){const digest=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 
 export async function readReviewedMap({manifestBytes,glbBytes,review,digest=sha256,decode=b=>new TextDecoder("utf-8",{fatal:true}).decode(b)}){
  need(review&&review.renderAllowed===true&&typeof review.reviewId==="string"&&review.reviewId.trim()&&typeof review.mapId==="string"&&/^[a-f0-9]{64}$/.test(review.manifestSha256)&&/^[a-f0-9]{64}$/.test(review.assetSha256),"SCENE_REVIEW_REQUIRED");
- const manifest=bytesOf(manifestBytes).slice(),glb=bytesOf(glbBytes).slice();
- need(manifest.byteLength>0&&manifest.byteLength<=2_000_000&&glb.byteLength<=30_000_000,"SCENE_SIZE");
+ const source=bytesOf(manifestBytes),asset=bytesOf(glbBytes);
+ need(source.byteLength>0&&source.byteLength<=2_000_000&&asset.byteLength<=30_000_000,"SCENE_SIZE");
+ const manifest=Uint8Array.from(source),glb=Uint8Array.from(asset);review={...review};
  const [mapHash,assetHash]=await Promise.all([digest(manifest),digest(glb)]);
  need(mapHash===review.manifestSha256&&assetHash===review.assetSha256,"SCENE_DIGEST_MISMATCH");
  let candidate;try{candidate=JSON.parse(decode(manifest));}catch{throw Error("INVALID_SCENE_MANIFEST");}

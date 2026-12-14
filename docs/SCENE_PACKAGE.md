@@ -27,3 +27,7 @@ npm --prefix client3d run build
 ```
 
 输出 client3d/dist/scene.mjs（Vue 由宿主提供）。当前不在普通大厅或工程 lab 挂载；真实 WebGL、资源解析、GPU 性能、动画、Rapier/Socket.IO、手机真机以及地图视觉一致性尚未验收。构建后仍需原版证据冻结和正式审批才可接入游戏。
+
+## Stage 16 combined resource bundle
+
+The offline scene:verify command and readReviewedSceneBundle/prepareReviewedScene adapters bind map and actor files plus their manifests. See SCENE_INTAKE.md for package schema, actual test scope and host disposal. New bundle sceneBinding must also match actor manifest and asset SHA-256. No default asset or map is bundled; engineering match remains blocked from scene rendering. Existing single-map API remains compatible.

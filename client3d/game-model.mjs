@@ -46,7 +46,9 @@ export function resolveHudIntent(frame,context,{generation,id,sessionId,seq,acti
 // must agree on the exact map and digest for this generation.
 export function sceneBindingMatches(frame,scene){
  const binding=frame?.state?.sceneBinding,review=scene?.review;
- return !!(Number.isSafeInteger(frame?.generation)&&frame.generation>0&&scene?.capability==='REVIEWED_SCENE'&&review?.renderAllowed===true&&binding?.kind==='REVIEWED_SCENE'&&binding.generation===frame.generation&&binding.mapId===review.mapId&&binding.manifestSha256===review.manifestSha256&&binding.assetSha256===review.assetSha256&&typeof binding.mapId==='string'&&binding.mapId.length>0&&/^[a-f0-9]{64}$/.test(binding.manifestSha256)&&/^[a-f0-9]{64}$/.test(binding.assetSha256));
+ const bundled=review?.actorManifestSha256!==undefined||review?.actorSha256!==undefined;
+ const actorsMatch=!bundled||(['actorManifestSha256','actorSha256'].every(k=>typeof review[k]==='string'&&/^[a-f0-9]{64}$/.test(review[k])&&binding?.[k]===review[k]));
+ return !!(actorsMatch&&Number.isSafeInteger(frame?.generation)&&frame.generation>0&&scene?.capability==='REVIEWED_SCENE'&&review?.renderAllowed===true&&binding?.kind==='REVIEWED_SCENE'&&binding.generation===frame.generation&&binding.mapId===review.mapId&&binding.manifestSha256===review.manifestSha256&&binding.assetSha256===review.assetSha256&&typeof binding.mapId==='string'&&binding.mapId.length>0&&/^[a-f0-9]{64}$/.test(binding.manifestSha256)&&/^[a-f0-9]{64}$/.test(binding.assetSha256));
 }
 export function sceneFrame(frame,sample,context,scene,pitch=0){
  const hud=mobileHud(frame,context);
