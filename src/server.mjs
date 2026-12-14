@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { Rooms, RoomError } from './rooms.mjs';
 import { releaseGate } from './rules.mjs';
 import { RoomStreams } from './room-stream.mjs';
+import { createFixtureMatch } from './lab-fixture.mjs';
 const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/stream.js',['stream.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 function json(res, status, body) {res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'}); res.end(JSON.stringify(body));}
@@ -35,6 +36,16 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now }
         let limit=limits.get(key); if(!limit || limit.window!==window) {limit={window,count:0,creates:0}; limits.set(key,limit);}
         if(++limit.count>300) throw new RoomError('RATE_LIMIT',429);
         if(req.method==='GET' && path==='/api/health') return json(res,200,{ok:true,stage:'foundation',gate:releaseGate()});
+        if(path.startsWith('/api/lab/')){
+          const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+          const loopbackHost=/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/.test(req.headers.host??'');
+          if(!rooms.labEnabled||!local||!loopbackHost||req.headers.forwarded||req.headers['x-forwarded-for']||req.headers['x-forwarded-host'])throw new RoomError('NOT_FOUND',404);
+          if(req.method==='GET'&&path==='/api/lab/state')return json(res,200,rooms.labState(bearer(req)));
+          if(req.method==='POST'&&path==='/api/lab/command'){
+            const result=rooms.labCommand(bearer(req),await readJson(req));json(res,200,result);streams.refresh();return;
+          }
+          throw new RoomError('NOT_FOUND',404);
+        }
         if(req.method==='GET' && path==='/api/state') return json(res,200,rooms.state(bearer(req)));
         if(req.method==='GET' && path==='/api/stream') return streams.open(bearer(req),res);
         if(req.method==='POST' && ['/api/create','/api/join','/api/command'].includes(path)) {
@@ -64,5 +75,8 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   const port=Number(process.env.PORT ?? 8080);
   if(!Number.isInteger(port)||port<1||port>65535) throw new Error('Invalid PORT');
   if(process.env.NODE_ENV==='production') throw new Error('Replica release gate is closed');
-  createApp({allowedOrigin:process.env.ALLOWED_ORIGIN}).listen(port,host,()=>console.log('SSNG foundation listening at http://'+host+':'+port));
+  const lab=process.env.SSNG_LAB==='1';
+  if(lab&&!['127.0.0.1','::1'].includes(host))throw new Error('Engineering lab requires loopback binding');
+  const rooms=new Rooms({labFactory:lab?createFixtureMatch:null});
+  createApp({rooms,allowedOrigin:process.env.ALLOWED_ORIGIN}).listen(port,host,()=>console.log('SSNG '+(lab?'engineering lab (synthetic fixture, not original game)':'foundation')+' listening at http://'+host+':'+port));
 }

@@ -53,6 +53,7 @@ export class SpatialState {
   }
   #player(id){const p=this.#players.get(id);requireValue(p,'UNKNOWN_PLAYER');return p;}
   position(id){return {...this.#player(id).position};}
+  relocate(id,point){const p=this.#player(id);requireValue(this.#geometry.validPoint(point),'INVALID_POSITION');p.position={x:point.x,z:point.z};p.input=null;}
   input(id,packet,now){
     const p=this.#player(id);
     requireValue(now===this.#now,'ADVANCE_BEFORE_INPUT');

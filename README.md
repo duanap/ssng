@@ -28,3 +28,7 @@ The lobby now streams authenticated state revisions and falls back to polling. I
 ## Stage 3 (development only)
 
 The isolated server match engine now supports explicit spy promotion and sabotage/defuse timing, five additional task mechanic adapters, role weighting, continuous wall collision, line-of-sight filtering and a position-authoritative `MatchSession`. `MatchSession` requires caller-supplied geometry, roster, stations and policies plus `label: 'ENGINEERING_FIXTURE'` and `productionAllowed: false`. It is intentionally not exposed through the public room START route. The screenshot reference remains non-executable. No visual or production map has been added. See STATUS.md for verification and remaining work.
+
+## Stage 4 (development only)
+
+New policy-driven game abilities: progress-unlocked one-use pistol, private body inspection, passage enter/exit and region population monitor. Meeting communication now has server-owned publish/subscribe epochs, text fallback and private notes; no audio packets are transported yet. See [engineering lab](docs/ENGINEERING_LAB.md) for the opt-in loopback session API and its limitations. Ordinary public START remains disabled. No original geometry or final mobile game UI is supplied by this lab.

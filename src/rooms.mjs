@@ -14,10 +14,12 @@ function nameOf(value) {
   return name;
 }
 export class Rooms {
-  #rooms = new Map(); #sessions = new Map(); #now;
-  constructor({ now = Date.now, maxRooms = 100, offlineMs = 5000, hostTransferMs = 15000, graceMs = 90000, idleMs = 120000 } = {}) {
+  #rooms = new Map(); #sessions = new Map(); #now; #labFactory;
+  constructor({ now = Date.now, maxRooms = 100, offlineMs = 5000, hostTransferMs = 15000, graceMs = 90000, idleMs = 120000, labFactory = null } = {}) {
+    requireThat(labFactory===null||typeof labFactory==='function','INVALID_LAB_FACTORY');this.#labFactory=labFactory;
     this.#now = now; this.maxRooms = maxRooms; this.offlineMs = offlineMs; this.hostTransferMs = hostTransferMs; this.graceMs = graceMs; this.idleMs = idleMs;
   }
+  get labEnabled(){return this.#labFactory!==null;}
   #newCode() {
     for (let i = 0; i < 100; i++) {
       const code = Array.from({length: 6}, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
@@ -38,7 +40,7 @@ export class Rooms {
   create(name) {
     name = nameOf(name); this.sweep();
     requireThat(this.#rooms.size < this.maxRooms, 'CAPACITY', 503);
-    const room = {code: this.#newCode(), host: null, players: new Map(), version: 0, lastActive: this.#now()};
+    const room = {code: this.#newCode(), host: null, players: new Map(), version: 0, lastActive: this.#now(),match:null,generation:0,receipts:new Map()};
     this.#rooms.set(room.code, room);
     return this.#add(room, name);
   }
@@ -47,6 +49,7 @@ export class Rooms {
     requireThat(typeof code === 'string' && /^[A-Z2-9]{6}$/.test(code), 'INVALID_CODE');
     const room = this.#rooms.get(code);
     requireThat(room, 'ROOM_NOT_FOUND', 404);
+    requireThat(!room.match,'LAB_IN_PROGRESS',409);
     return this.#add(room, name);
   }
   #auth(token) {
@@ -64,7 +67,7 @@ export class Rooms {
     return { code: room.code, version: room.version, phase: 'LOBBY', host: room.host,
       self: {id: player.id, preference: player.preference},
       players: [...room.players.values()].map(p => ({id:p.id, name:p.name, ready:p.ready, connected:p.connected})),
-      gate: releaseGate() };
+      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation}}:{}) };
   }
   state(token) { const {room, player} = this.#auth(token); return this.#view(room, player); }
   command(token, command) {
@@ -72,10 +75,12 @@ export class Rooms {
     const {room, player} = this.#auth(token);
     switch (command.type) {
       case 'READY':
+        requireThat(!room.match,'LAB_IN_PROGRESS',409);
         requireThat(typeof command.value === 'boolean', 'INVALID_READY');
         if (player.ready !== command.value) { player.ready = command.value; room.version++; }
         break;
       case 'PREFERENCE':
+        requireThat(!room.match,'LAB_IN_PROGRESS',409);
         requireThat(PREFERENCES.has(command.value), 'INVALID_PREFERENCE');
         if (player.preference !== command.value) {player.preference = command.value; room.version++;}
         break;
@@ -88,7 +93,59 @@ export class Rooms {
     }
     return this.#view(room, player);
   }
+  #resetLab(room){
+    if(!room.match)return;
+    room.match=null;room.generation++;room.receipts.clear();
+    for(const p of room.players.values())p.ready=false;
+    room.version++;
+  }
+  #syncLabConnections(room){room.match?.setConnected?.([...room.players.values()].filter(p=>p.connected).map(p=>p.id));}
+  #labView(room,player,ack=null){
+    return {generation:room.generation,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state:room.match.view(player.id)};
+  }
+  labState(token){
+    requireThat(this.labEnabled,'NOT_FOUND',404);
+    const {room,player}=this.#auth(token);
+    requireThat(room.match,'LAB_NOT_STARTED',409);
+    this.#syncLabConnections(room);room.match.tick(this.#now());return this.#labView(room,player);
+  }
+  labCommand(token,command){
+    requireThat(this.labEnabled,'NOT_FOUND',404);
+    requireThat(command&&typeof command==='object'&&!Array.isArray(command),'INVALID_COMMAND');
+    const {room,player}=this.#auth(token);
+    if(command.type==='LAB_START'){
+      requireThat(room.host===player.id,'HOST_ONLY',403);
+      requireThat(!room.match,'LAB_IN_PROGRESS',409);
+      requireThat(room.players.size>=2&&[...room.players.values()].every(p=>p.ready&&p.connected),'LAB_NOT_READY',409);
+      const roster=[...room.players.values()].map(p=>({id:p.id,preference:p.preference}));
+      const match=this.#labFactory(roster,this.#now());
+      requireThat(match&&['view','tick','command'].every(k=>typeof match[k]==='function'),'INVALID_LAB_MATCH',500);
+      room.match=match;room.generation++;room.receipts.clear();room.version++;
+      return this.#labView(room,player);
+    }
+    if(command.type==='LAB_RESET'){
+      requireThat(room.host===player.id,'HOST_ONLY',403);
+      requireThat(room.match&&command.generation===room.generation,'LAB_GENERATION',409);
+      this.#resetLab(room);return {reset:true,generation:room.generation};
+    }
+    requireThat(command.type==='LAB_ACTION','INVALID_COMMAND');
+    requireThat(room.match&&command.generation===room.generation,'LAB_GENERATION',409);
+    requireThat(Number.isSafeInteger(command.seq)&&command.seq>0&&command.message&&typeof command.message==='object'&&!Array.isArray(command.message),'INVALID_LAB_COMMAND');
+    this.#syncLabConnections(room);
+    const key=JSON.stringify(command.message),prior=room.receipts.get(player.id);
+    if(prior&&command.seq===prior.seq){
+      requireThat(key===prior.key,'LAB_SEQUENCE_CONFLICT',409);
+      room.match.tick(this.#now());return this.#labView(room,player,structuredClone(prior.ack));
+    }
+    requireThat(command.seq===(prior?.seq??0)+1,'LAB_SEQUENCE',409);
+    let result;
+    try{result=room.match.command(player.id,command.message,this.#now());}
+    catch(err){if(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message))throw new RoomError(err.message,409);throw err;}
+    room.receipts.set(player.id,{seq:command.seq,key,ack:structuredClone(result.ack)});
+    return this.#labView(room,player,result.ack);
+  }
   #remove(room, player) {
+    this.#resetLab(room);
     room.players.delete(player.id); this.#sessions.delete(player.hash); room.version++;
     if (!room.players.size) this.#rooms.delete(room.code);
   }
@@ -108,7 +165,7 @@ export class Rooms {
       }
       if (!room.players.size) continue;
       if (now - room.lastActive >= this.idleMs) {for (const p of room.players.values()) this.#remove(room, p); continue;}
-      this.#transfer(room);
+      this.#transfer(room);this.#syncLabConnections(room);
     }
   }
   metrics() {return { rooms:this.#rooms.size, sessions:this.#sessions.size };}

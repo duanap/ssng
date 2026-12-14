@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.3.0-dev",
+  "version": "0.4.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,6 +9,6 @@
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node --test",
-    "check": "node --check src/server.mjs && node --check src/rooms.mjs && node --check src/rules.mjs && node --check src/movement.mjs && node --check src/meeting.mjs && node --check src/tasks.mjs && node --check src/round.mjs && node --check src/map-reference.mjs && node --check src/room-stream.mjs && node --check src/spatial.mjs && node --check src/sabotage.mjs && node --check src/task-mechanics.mjs && node --check src/match-session.mjs && node --check public/app.js && node --check public/stream.js && node --test"
+    "check": "node --check src/auxiliary.mjs && node --check src/communication.mjs && node --check src/lab-fixture.mjs && node --check src/map-reference.mjs && node --check src/match-session.mjs && node --check src/meeting.mjs && node --check src/movement.mjs && node --check src/room-stream.mjs && node --check src/rooms.mjs && node --check src/round.mjs && node --check src/rules.mjs && node --check src/sabotage.mjs && node --check src/server.mjs && node --check src/spatial.mjs && node --check src/task-mechanics.mjs && node --check src/tasks.mjs && node --check public/app.js && node --check public/stream.js && node --test"
   }
 }

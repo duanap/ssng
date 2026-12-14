@@ -1,6 +1,8 @@
 // Server-authoritative engineering session; never constructs an original map or exposes a public start route.
 import {Round} from './round.mjs';
 import {SpatialState} from './spatial.mjs';
+import {Passages,Monitor} from './auxiliary.mjs';
+import {Communication} from './communication.mjs';
 function ensure(ok,code){if(!ok)throw Error(code);}
 export function assignRoles({players,counts,order,weight,random}){
   ensure(Array.isArray(players)&&players.length>=2&&players.length<=10&&new Set(players.map(p=>p.id)).size===players.length&&players.every(p=>typeof p.id==="string"&&p.id&&["ANY","SOLDIER","IMPOSTOR"].includes(p.preference)),"INVALID_ROLE_ROSTER");
@@ -19,19 +21,24 @@ export function assignRoles({players,counts,order,weight,random}){
   return players.map(p=>({id:p.id,role:assigned.get(p.id)}));
 }
 export class MatchSession {
-  #world;#round;#ids;#stations;#policy;#bodies=new Map();#now;#phase;
-  constructor({label,productionAllowed,players,geometry:map,spatialPolicy,roundPolicy,interaction,tasks,definitions,stations,now}){
+  #world;#round;#ids;#stations;#policy;#bodies=new Map();#now;#phase;#passages=null;#monitor=null;#communication=null;#connected;
+  constructor({label,productionAllowed,players,geometry:map,spatialPolicy,roundPolicy,interaction,tasks,definitions,stations,now,passages,monitor,communication}){
     ensure(label==="ENGINEERING_FIXTURE"&&productionAllowed===false,"REPLICA_NOT_VERIFIED");
     ensure(interaction&&["eliminateRange","reportRange","taskRange","hallRange","defuseRange"].every(k=>Number.isFinite(interaction[k])&&interaction[k]>0)&&typeof interaction.visibleDistance==="function"&&typeof interaction.speedMultiplier==="function","INVALID_INTERACTION");
     ensure(stations&&stations.tasks instanceof Map&&stations.bombs instanceof Map&&map.validPoint(stations.hall)&&tasks.every(t=>stations.tasks.has(t.id))&&[...stations.tasks.values(),...stations.bombs.values()].every(p=>map.validPoint(p)),"INVALID_STATIONS");
     this.#ids=players.map(p=>p.id);this.#now=now;this.#phase="ACTION";this.#policy={...interaction,clearBodiesOnMeeting:roundPolicy.clearBodiesOnMeeting};
     this.#stations={hall:{...stations.hall},tasks:new Map([...stations.tasks].map(([id,p])=>[id,{...p}])),bombs:new Map([...stations.bombs].map(([id,p])=>[id,{...p}]))};
+    if(passages)this.#passages=new Passages({geometry:map,...passages});
+    if(monitor)this.#monitor=new Monitor({geometry:map,...monitor});
+    if(roundPolicy.pistol){ensure(map.validPoint(stations.pistol)&&Number.isFinite(interaction.pistolPickupRange)&&interaction.pistolPickupRange>0&&Number.isFinite(interaction.pistolFireRange)&&interaction.pistolFireRange>0,'INVALID_PISTOL_STATION');this.#stations.pistol={...stations.pistol};}
     this.#world=new SpatialState({geometry:map,players,now,policy:spatialPolicy});
     const policy={...roundPolicy,
       canEliminate:(a,b,at)=>this.#world.canInteract(a.id,b.id,interaction.eliminateRange)&&roundPolicy.canEliminate(a,b,at)===true,
       canTask:(a,t,at)=>this.#near(a.id,this.#stations.tasks.get(t.id),interaction.taskRange)&&roundPolicy.canTask(a,t,at)===true,
       canMeet:(a,source,at)=>this.#near(a.id,source.kind==="HALL"?this.#stations.hall:this.#bodies.get(source.bodyId),source.kind==="HALL"?interaction.hallRange:interaction.reportRange)&&roundPolicy.canMeet(a,source,at)===true
     };
+    if(roundPolicy.pistol)policy.pistol={...roundPolicy.pistol,canPickup:(a,at)=>this.#near(a.id,this.#stations.pistol,interaction.pistolPickupRange)&&roundPolicy.pistol.canPickup(a,at)===true,canFire:(a,b,at)=>this.#world.canInteract(a.id,b.id,interaction.pistolFireRange)&&roundPolicy.pistol.canFire(a,b,at)===true};
+    if(roundPolicy.inspection)policy.inspection={...roundPolicy.inspection,canGrant:(a,id,at)=>this.#near(a.id,this.#bodies.get(id),interaction.reportRange)&&roundPolicy.inspection.canGrant(a,id,at)===true};
     if(roundPolicy.sabotage)policy.sabotage={...roundPolicy.sabotage,
       selectBombPoints:(a,at)=>{
         const ids=roundPolicy.sabotage.selectBombPoints(a,at);
@@ -39,16 +46,29 @@ export class MatchSession {
       },
       canDefuse:(a,id,at)=>this.#near(a.id,this.#stations.bombs.get(id),interaction.defuseRange)&&roundPolicy.sabotage.canDefuse(a,id,at)===true};
     this.#round=new Round({players,policy,tasks,definitions,now});
+    this.#connected=new Set(this.#ids);if(communication){this.#communication=new Communication(communication);this.#syncCommunication();}
   }
   #near(id,p,range){return !!p&&this.#world.canSeePoint(id,p,range);}
+  setConnected(ids){
+    ensure(Array.isArray(ids)&&new Set(ids).size===ids.length&&ids.every(id=>this.#ids.includes(id)),'INVALID_CONNECTIONS');
+    this.#connected=new Set(ids);this.#syncCommunication();
+  }
+  #syncCommunication(){
+    if(!this.#communication)return;
+    const views=this.#ids.map(id=>this.#round.view(id));
+    const speaker=views.find(v=>v.meeting?.phase==='SPEECH')?.meeting.speaker??null;
+    this.#communication.update({phase:this.#round.phase,speaker,players:views.map(v=>({id:v.self.id,alive:v.self.alive,connected:this.#connected.has(v.self.id)}))});
+  }
   #sync(){
     const phase=this.#round.phase;
     if(phase!==this.#phase){
       this.#world.stopAll();
+      if(phase!=='ACTION'&&this.#passages)for(const [id,point] of this.#passages.cancelAll())this.#world.relocate(id,point);
       if(this.#phase==="MEETING"&&this.#policy.clearBodiesOnMeeting)this.#bodies.clear();
       this.#phase=phase;
     }
-    for(const id of this.#ids)this.#world.setEnabled(id,this.#round.view(id).self.alive);
+    for(const id of this.#ids)this.#world.setEnabled(id,this.#round.view(id).self.alive&&!this.#passages?.inside(id));
+    this.#syncCommunication();
   }
   tick(now){
     ensure(Number.isFinite(now)&&now>=this.#now,"INVALID_TIME");
@@ -57,17 +77,40 @@ export class MatchSession {
     this.#round.tick(now);
     const active=was==="ACTION"&&this.#round.phase==="ACTION";
     this.#world.tick(now,{active,speedFor:id=>this.#policy.speedMultiplier(this.#round.view(id))});
-    this.#now=now;this.#sync();
+    this.#now=now;
+    if(this.#passages)for(const [id,point] of this.#passages.expire(now))this.#world.relocate(id,point);
+    this.#sync();
   }
   command(actor,message,now){
     ensure(this.#ids.includes(actor)&&message&&typeof message==="object"&&!Array.isArray(message),"INVALID_COMMAND");
     this.tick(now);let ack=null;
+    ensure(!this.#passages?.inside(actor)||message.type==='EXIT_PASSAGE','PASSAGE_FORBIDDEN');
     switch(message.type){
       case "MOVE":
         ensure(this.#round.phase==="ACTION"&&this.#round.view(actor).self.alive,"MOVEMENT_FORBIDDEN");
         ensure(this.#world.input(actor,message,now),"INVALID_MOVEMENT");break;
       case "ELIMINATE":
         this.#round.eliminate(actor,message.target,now);this.#bodies.set(message.target,this.#world.position(message.target));break;
+      case 'TEXT':ensure(this.#communication,'COMMUNICATION_FORBIDDEN');ack=this.#communication.text(actor,message.epoch,message.text,now);break;
+      case 'NOTE':ensure(this.#communication,'COMMUNICATION_FORBIDDEN');this.#communication.note(actor,message.target,message.text);break;
+      case 'PICKUP_PISTOL':this.#round.pickupPistol(actor,now);break;
+      case 'FIRE_PISTOL':this.#round.firePistol(actor,message.target,now);this.#bodies.set(message.target,this.#world.position(message.target));break;
+      case 'DISCOVER_BODY':this.#round.discoverBody(actor,message.bodyId,now);break;
+      case 'INSPECT':ack=this.#round.inspect(actor,message.target,now);break;
+      case 'ENTER_PASSAGE':{
+        const v=this.#round.view(actor);
+        ensure(this.#passages&&v.phase==='ACTION'&&v.self.alive&&(v.self.role==='IMPOSTOR'||v.self.promoted===true),'PASSAGE_FORBIDDEN');
+        this.#passages.enter(actor,message.node,now,p=>this.#near(actor,p,this.#passages.range));this.#world.setEnabled(actor,false);break;
+      }
+      case 'EXIT_PASSAGE':{
+        ensure(this.#passages&&this.#round.phase==='ACTION','PASSAGE_FORBIDDEN');
+        const point=this.#passages.exit(actor,message.node,now);this.#world.relocate(actor,point);break;
+      }
+      case 'MONITOR':{
+        const v=this.#round.view(actor);
+        ensure(this.#monitor&&v.phase==='ACTION'&&v.self.alive&&this.#monitor.allowed(v)&&this.#near(actor,this.#monitor.position,this.#monitor.range),'MONITOR_FORBIDDEN');
+        ack=this.#monitor.count(this.#ids.filter(id=>this.#round.view(id).self.alive&&!this.#passages?.inside(id)).map(id=>this.#world.position(id)));break;
+      }
       case "MEET":
         this.#round.meet(actor,{kind:message.kind,bodyId:message.bodyId},now);break;
       case "VOTE":this.#round.vote(actor,message.target,now);break;
@@ -85,6 +128,6 @@ export class MatchSession {
     ensure(Number.isFinite(distance)&&distance>=0,"INVALID_VIEW");
     const spatial=this.#world.view(actor,{maxDistance:round.phase==="ACTION"?distance:0,canObserve:()=>round.phase==="ACTION"&&round.self.alive});
     const bodies=round.phase==="ACTION"&&round.self.alive?[...this.#bodies].filter(([,p])=>this.#near(actor,p,distance)).map(([id,p])=>({id,position:{...p}})):[];
-    return {round,spatial,bodies};
+    return {round,spatial,bodies: this.#passages?.inside(actor)?[]:bodies,...(this.#passages?{passage:this.#passages.view(actor,this.#now)}:{}),...(this.#communication?{communication:this.#communication.view(actor)}:{})};
   }
 }
