@@ -89,3 +89,7 @@ type PlayerView = {
 ## 6. 安全测试重点
 
 逐一保存每种身份/阶段接收的消息进行反向字段检查；恶意客户端构造距离越界、非法目标、伪造时间/位移、重复任务、旧阶段投票、过期语音信令、重复恢复；测试断线与会议、炸弹截止并发，避免任一端因 ACK 丢失重复结算。详见 TEST_PLAN。
+
+## 0.12.0-dev：移动指令入口约束
+
+移动只能通过独立 labInput 接口（HTTP /api/lab/input 或 Socket.IO lab:input）。LAB_ACTION 中的 MOVE 在代次及事务序号校验后返回 USE_INPUT_CHANNEL (409)，不消耗事务序号，也不更改移动 ackSeq。内部 MatchSession.command 的 MOVE 保留给权威输入适配器和单元测试。保持原有30ms每玩家输入间隔。已通过实际本机 HTTP 红绿回归，不代表真实 Socket.IO 库验收。

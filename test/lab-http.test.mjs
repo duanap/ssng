@@ -20,8 +20,8 @@ test('loopback HTTP lab: opt-in, three independent clients, fixture state, norma
   assert.equal(started.state.round.self.role,'IMPOSTOR');
   const get=async p=>fetch(url+'/api/lab/state',{headers:{Authorization:'Bearer '+p.token}}).then(r=>r.json());
   for(const p of clients){const result=await get(p);assert.equal(result.state.round.self.id,p.state.self.id);assert.equal(result.generation,started.generation);}
-  const moved=await (await post('/api/lab/command',{type:'LAB_ACTION',generation:started.generation,seq:1,message:{type:'MOVE',seq:1,x:1,z:0,yaw:0}},other[0].token)).json();
-  assert.equal(moved.lastSequence,1);assert.equal((await get(other[0])).lastSequence,1);
+  const moved=await (await post('/api/lab/input',{generation:started.generation,seq:1,x:1,z:0,yaw:0},other[0].token)).json();
+  assert.equal(moved.ackSeq,1);assert.equal((await get(other[0])).lastSequence,0);
   assert.equal((await post('/api/lab/command',{type:'LAB_RESET',generation:started.generation},host.token)).status,200);
 });
 test('default server does not expose lab endpoints',async t=>{

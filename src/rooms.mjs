@@ -198,6 +198,7 @@ export class Rooms {
       room.match.tick(this.#now());return this.#labView(room,player,structuredClone(prior.ack));
     }
     requireThat(command.seq===(prior?.seq??0)+1,'LAB_SEQUENCE',409);
+    requireThat(command.message.type!=='MOVE','USE_INPUT_CHANNEL',409);
     let result;
     try{result=room.match.command(player.id,command.message,this.#now());}
     catch(err){if(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message))throw new RoomError(err.message,409);throw err;}
