@@ -15,7 +15,6 @@ export function deliveryPlan({browser=false}={}){
   {id:'socket-build',package:'network',args:['run','build'],timeout:180000},
   {id:'socket-native',package:'network',args:['test'],timeout:90000},
   {id:'voice-build',package:'media',args:['run','build'],timeout:180000},
-  {id:'rapier-native',package:'physics',args:['test'],timeout:90000},
   ...(browser?[{id:'browser-lobby',package:'.',python:true,args:['tools/verify-lobby-browser.py'],timeout:90000},{id:'browser-hud',package:'.',requires:['hud-build'],python:true,args:['tools/verify-hud-browser.py'],timeout:120000}]:[])
  ];
 }

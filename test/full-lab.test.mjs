@@ -16,7 +16,12 @@ function solveRoomTask(f,p,g,task){
  let s=cmd({type:"BEGIN_TASK",taskId:task.id}).ack;
  const act=(action,delta=100)=>{f.advance(delta);s=cmd({type:"STEP_TASK",sessionId:s.sessionId,seq:s.seq+1,action}).ack;};
  if(task.type==="WIRE"){for(let i=0;i<3;i++)act({type:"CONNECT",left:i,right:s.challenge.right.indexOf(s.challenge.left[i])});}
- else if(task.type==="PASSWORD"){for(const digit of s.challenge.clues.map(x=>x.slice(-1)))act({type:"DIGIT",index:s.challenge.digits.indexOf(digit)});act({type:"CONFIRM"});}
+ else if(task.type==="PASSWORD"){
+  const middle=s.challenge.clues[0].match(/^中间位是 ([0-9])$/)?.[1],ascending=s.challenge.clues[1]==="首位小于末位";
+  const outer=s.challenge.digits.filter(d=>d!==middle).sort((a,b)=>Number(a)-Number(b));
+  for(const digit of ascending?[outer[0],middle,outer[1]]:[outer[1],middle,outer[0]])act({type:"DIGIT",index:s.challenge.digits.indexOf(digit)});
+  act({type:"CONFIRM"});
+ }
  else if(task.type==="PIPE"){const solution=[12,0,0,3,10,12,0,0,3];for(let i=0;i<9&&!s.done;i++)for(let n=0;n<4&&!s.done&&s.challenge.grid[i]!==solution[i];n++)act({type:"ROTATE",index:i});}
  else if(task.type==="BUG_SEARCH"){for(const object of [...s.challenge.objects]){act({type:"SEARCH",object});if(s.done)break;}}
  else if(task.type==="MOTOR"){for(let i=0;i<3;i++){const c=s.challenge,r=c.rings[i],min=f.now()+100,phase=((r.direction*(r.target-r.offset))%1+1)%1;let at=c.start+phase*r.periodMs;if(at<min)at+=Math.ceil((min-at)/r.periodMs)*r.periodMs;act({type:"STOP",ring:i},Math.ceil(at)-f.now());}}

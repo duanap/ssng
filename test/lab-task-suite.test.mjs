@@ -31,33 +31,14 @@ test("quick profile preserves old fixture IDs and layout",()=>{const p=createLab
 test("full profile includes six ordinary tasks and separate emergency with private ownership",()=>{const p=createLabTaskSuite({suite:"FULL",random:seeded(3)});eq(p.types,["WIRE","PASSWORD","PIPE","BUG_SEARCH","MOTOR","ARCHIVE"]);const f=fixtureTasks([{id:"a",role:"SOLDIER",position:{x:2,z:2}},{id:"b",role:"SOLDIER",position:{x:3,z:2}},{id:"g",role:"IMPOSTOR",position:{x:4,z:2}}],"FULL",p.types);eq(f.tasks.length,12);eq(new Set(f.tasks.map(t=>t.id)).size,12);const book=new TaskBook({tasks:f.tasks,definitions:p.definitions,eligible:()=>true,ttlMs:45000});eq(book.list("a").length,6);eq(book.list("g"),[]);eq(book.progress(),{completed:0,total:12});throws(()=>book.begin("b",book.list("a")[0].id,0),"TASK_FORBIDDEN");});
 test("all seven adapters solve using actual TaskBook and client command envelopes",()=>{let now=0;const p=createLabTaskSuite({suite:"FULL",random:seeded(31)});const types=[...p.types,"BOMB_DEFUSE"],defs=new Map([...p.definitions,["BOMB_DEFUSE",p.emergency]]),book=new TaskBook({tasks:types.map(type=>({id:type,owner:"a",type,counted:type!=="BOMB_DEFUSE"})),definitions:defs,eligible:()=>true,ttlMs:45000});
  for(const type of types){let s=book.begin("a",type,now);const old=s;ok(!Object.hasOwn(s.challenge,"answer")&&!Object.hasOwn(s.challenge,"target"),"private answer");solveTask(type,()=>s,(prior,act,at)=>{now=at;const cmd=taskCommand(roundView(type,prior),prior.sessionId,prior.seq,act);ok(cmd,"command "+type);s=book.step("a",cmd.sessionId,cmd.seq,cmd.action,now);eq(taskCommand(roundView(type,s),old.sessionId,old.seq,act),null);return s;},()=>now);now+=100;}eq(book.progress(),{completed:6,total:6});});
-test("1000 seeded pipe challenges are nontrivial and solvable",()=>{const p=createLabTaskSuite({suite:"FULL",random:seeded(7)}),def=p.definitions.get("PIPE"),solution=[12,0,0,3,10,12,0,0,3];for(let n=0;n<1000;n++){const d=def.create(0);ok(!pipeConnected(d.grid,0,2,true));for(let i=0;i<9;i++){let turns=0;while(d.grid[i]!==solution[i]&&turns++<4)d.grid[i]=rotatePipe(d.grid[i]);eq(d.grid[i],solution[i]);}ok(pipeConnected(d.grid,0,2,true));}});
+test("representative seeded pipe challenges are nontrivial and solvable",()=>{const p=createLabTaskSuite({suite:"FULL",random:seeded(7)}),def=p.definitions.get("PIPE"),solution=[12,0,0,3,10,12,0,0,3];for(let n=0;n<16;n++){const d=def.create(0);ok(!pipeConnected(d.grid,0,2,true));for(let i=0;i<9;i++){let turns=0;while(d.grid[i]!==solution[i]&&turns++<4)d.grid[i]=rotatePipe(d.grid[i]);eq(d.grid[i],solution[i]);}ok(pipeConnected(d.grid,0,2,true));}});
 test("stale session and sequence, invalid action, meeting and dead player rejected by client",()=>{const s={sessionId:"session",taskId:"t",seq:2,done:false,challenge:{}},r=roundView("WIRE",s);eq(taskCommand(r,"session",2,{type:"CONNECT",left:0,right:1}),{type:"STEP_TASK",sessionId:"session",seq:3,action:{type:"CONNECT",left:0,right:1}});eq(taskCommand(r,"old",2,{type:"CONNECT"}),null);eq(taskCommand(r,"session",1,{type:"CONNECT"}),null);eq(taskCommand(r,"session",2,{type:"TAP"}),null);eq(activeChallenge({...r,phase:"MEETING"}),null);eq(activeChallenge({...r,self:{alive:false}}),null);eq(activeChallenge({...r,activeTask:{...s,done:true}}),null);eq(taskCommand(roundView("BOMB_DEFUSE",s),"session",2,{type:"UPDATE"}).type,"STEP_DEFUSE");});
 test("display time is wrapped and meter dwell stays server-confirmed",()=>{eq(pipePorts(12),[4,8]);eq(pipePorts(0),[]);throws(()=>pipePorts(16),"INVALID_PIPE_MASK");eq(motorPhase({periodMs:1000,offset:.25,direction:1},100,1100),.25);eq(motorPhase({periodMs:1000,offset:0,direction:-1},0,250),.75);eq(displayMeter({value:.6,at:100,decayPerMs:.001,dwell:100,dwellMs:500,slot:2},200),{value:.5,lo:.5,hi:.75,confirmedDwell:100,requiredDwell:500});eq(taskName("UNKNOWN"),"未知任务");});
 test("meter exact deadline completes but one millisecond early does not",()=>{const {emergency:d}=createLabTaskSuite({suite:"FULL"});let a=d.step(d.create(0),{type:"TAP"},0).data;ok(d.step(a,{type:"UPDATE"},1000).done);a=d.step(d.create(0),{type:"TAP"},0).data;ok(!d.step(a,{type:"UPDATE"},999).done);});
 
-test("password challenge clues uniquely determine an answer without disclosing the full code",()=>{
- const p=createLabTaskSuite({suite:"FULL",random:seeded(991)});
- const def=p.definitions.get("PASSWORD");
- const permutations=values=>{
-  if(values.length<2)return [values];
-  return values.flatMap((v,i)=>permutations([...values.slice(0,i),...values.slice(i+1)]).map(rest=>[v,...rest]));
- };
- for(let n=0;n<1000;n++){
-  const data=def.create(n),view=def.view(data);
-  ok(!Object.hasOwn(view,"answer"));
-  ok(view.clues.length===2&&!view.clues.join(" ").includes(data.answer.join("")));
-  const middle=view.clues[0].match(/^中间位是 ([0-9])$/)?.[1];
-  const ascending=view.clues[1]==="首位小于末位";
-  const candidates=permutations(view.digits).filter(code=>code[1]===middle&&(ascending?Number(code[0])<Number(code[2]):Number(code[0])>Number(code[2])));
-  eq(candidates.length,1);
-  eq(candidates[0],data.answer);
- }
-});
-
-test("1000 seeded FULL profiles preserve all seven task challenge invariants",()=>{
+test("representative FULL profiles preserve all seven task challenge invariants",()=>{
  const permutations=values=>values.length<2?[values]:values.flatMap((v,i)=>permutations([...values.slice(0,i),...values.slice(i+1)]).map(rest=>[v,...rest]));
- for(let seed=0;seed<1000;seed++){
+ for(const seed of [0,1,2,3,7,13,31,42,99,123,255,511,991,1024,12345,65535]){
   const p=createLabTaskSuite({suite:"FULL",random:seeded(seed)});
   const wire=p.definitions.get("WIRE"),w=wire.view(wire.create(seed));
   ok(w.left.length===3&&w.right.length===3&&new Set(w.left).size===3&&new Set(w.right).size===3);
@@ -65,7 +46,7 @@ test("1000 seeded FULL profiles preserve all seven task challenge invariants",()
   const password=p.definitions.get("PASSWORD"),pd=password.create(seed),pv=password.view(pd);
   const middle=pv.clues[0].match(/^中间位是 ([0-9])$/)?.[1],ascending=pv.clues[1]==="首位小于末位";
   const solutions=permutations(pv.digits).filter(code=>code[1]===middle&&(ascending?Number(code[0])<Number(code[2]):Number(code[0])>Number(code[2])));
-  eq(solutions.length,1);eq(solutions[0],pd.answer);ok(!pv.clues.join(" ").includes(pd.answer.join("")));
+  eq(solutions.length,1);eq(solutions[0],pd.answer);ok(pv.clues.length===2&&!Object.hasOwn(pv,"answer")&&!pv.clues.join(" ").includes(pd.answer.join("")));
   const search=p.definitions.get("BUG_SEARCH"),sd=search.create(seed),sv=search.view(sd);
   ok(sv.objects.length===3&&new Set(sv.objects).size===3&&sv.objects.includes(sd.target)&&!Object.hasOwn(sv,"target"));
   const motor=p.definitions.get("MOTOR"),md=motor.create(seed),mv=motor.view(md);

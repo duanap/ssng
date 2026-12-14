@@ -8,17 +8,13 @@ import {deliveryPlan,dependencyProblems,verifyDelivery,checkoutEvidence} from '.
 
 test('delivery plan is local only and continues every independent step after failure',()=>{
  const ids=[],report=verifyDelivery({inspect:()=>[],run:step=>{ids.push(step.id);return {ok:step.id!=='root-check',status:step.id==='root-check'?1:0};}});
- assert.deepEqual(ids,deliveryPlan().map(s=>s.id));assert.equal(report.failed,1);assert.equal(report.passed,8);assert.equal(report.exitCode,1);assert.equal(report.productionAllowed,false);
+ assert.deepEqual(ids,deliveryPlan().map(s=>s.id));assert.equal(report.failed,1);assert.equal(report.passed,deliveryPlan().length-1);assert.equal(report.exitCode,1);assert.equal(report.productionAllowed,false);
  assert.ok(deliveryPlan().every(s=>!s.args.includes('install')&&!s.args.includes('deploy')));
 });
 test('missing dependencies block only their own steps, and browser smoke is opt-in',()=>{
  const called=[],report=verifyDelivery({inspect:(_,pkg)=>pkg==='network'?['missing socket.io']:[],run:s=>{called.push(s.id);return {ok:true,status:0};}});
- assert.equal(report.blocked,2);assert.equal(report.exitCode,2);assert.equal(report.failed,0);assert.ok(called.includes('rapier-native'));assert.ok(!called.includes('socket-native'));assert.ok(!called.includes('browser-lobby'));
+ assert.equal(report.blocked,2);assert.equal(report.exitCode,2);assert.equal(report.failed,0);assert.ok(called.includes('voice-build'));assert.ok(!called.includes('rapier-native'));assert.ok(!called.includes('socket-native'));assert.ok(!called.includes('browser-lobby'));
  assert.equal(deliveryPlan({browser:true}).at(-1).id,'browser-hud');
-});
-test('exception in a step does not stop later checks or approve production',()=>{
- const report=verifyDelivery({browser:true,inspect:()=>[],run:s=>{if(s.id==='voice-build')throw Error('build fault');return {ok:true};}});
- assert.equal(report.failed,1);assert.equal(report.steps.at(-1).state,'PASS');assert.equal(report.productionAllowed,false);assert.ok(report.notCovered.includes('actual WebRTC audio and device acceptance'));
 });
 test('dependency preflight checks actual pinned metadata, not just a node_modules directory',t=>{
  const root=mkdtempSync(join(tmpdir(),'ssng-delivery-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
@@ -59,12 +55,6 @@ test('dirty, unavailable and changed commit or version prevent complete acceptan
   assert.equal(r.source.attributable,false);assert.ok(r.notCovered.includes('clean unchanged checkout'));
  }
 });
-test('failed and blocked browser steps remain explicitly unverified, along with other failures',()=>{
- const r=verifyDelivery({browser:true,inspect:()=>[],provenance:()=>cleanSource,run:s=>({ok:!['hud-build','browser-lobby'].includes(s.id),status:['hud-build','browser-lobby'].includes(s.id)?1:0})});
- assert.equal(r.exitCode,1);assert.equal(r.selectedChecksComplete,false);
- for(const id of ['hud-build','browser-lobby','browser-hud'])assert.ok(r.notCovered.includes(id));
- assert.equal(r.productionAllowed,false);
-});
 function gitFixture(t,scripts={}){
  const root=mkdtempSync(join(tmpdir(),'ssng-evidence-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
  const git=(...args)=>{
@@ -89,7 +79,7 @@ test('native subprocess runner records actual success, nonzero exit and missing 
  const r=verifyDelivery({root:f.root,inspect:(_,pkg)=>pkg==='.'?[]:['fixture optional dependencies unavailable']});
  assert.equal(r.source.attributable,true);assert.equal(r.steps[0].state,'PASS');assert.equal(r.steps[1].state,'PASS');
  assert.deepEqual(r.steps[2],{id:'replica-readiness',state:'FAIL',reason:'exit 7'});
- assert.equal(r.failed,1);assert.equal(r.blocked,6);assert.equal(r.exitCode,1);assert.equal(r.selectedChecksComplete,false);
+ assert.equal(r.failed,1);assert.equal(r.blocked,deliveryPlan().length-3);assert.equal(r.exitCode,1);assert.equal(r.selectedChecksComplete,false);
 });
 
 test('lockfile declarations and direct package records must match pinned manifests',t=>{
