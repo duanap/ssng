@@ -2,6 +2,7 @@ import { randomBytes, randomInt, createHash } from 'node:crypto';
 import { EVIDENCE, releaseGate } from './rules.mjs';
 import { DEFAULT_EXILE_MODE,isExileMode } from '../public/exile-mode.js';
 import {monotonicNow} from './clock.mjs';
+import {MatchRuntimeError} from './match-errors.mjs';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PREFERENCES = new Set(['ANY', 'SOLDIER', 'IMPOSTOR']);
 const tokenHash = token => createHash('sha256').update(token).digest('hex');
@@ -28,20 +29,48 @@ export class Rooms {
     const changed=!!this.#mediaObserver!==!!observer;
     this.#mediaObserver=observer;if(changed)for(const room of this.#rooms.values())room.version++;this.#notifyMedia();
   }
+  #readMediaPolicy(room){
+    // A broken optional policy must revoke this room's media, not interrupt
+    // gameplay or publish a caller-controlled room/generation/seat.
+    try{
+      const p=room.match?.mediaPolicy?.();
+      if(!p||!Number.isSafeInteger(p.epoch)||p.epoch<1||!Array.isArray(p.members)||p.members.length!==room.players.size)return null;
+      const ids=new Set(),members=[];
+      for(const m of p.members){
+        const seat=room.players.get(m?.id);
+        if(!seat||ids.has(m.id)||typeof m.connected!=='boolean'||m.connected!==seat.connected||typeof m.publish!=='boolean'||(!m.connected&&m.publish)||!Array.isArray(m.subscribe)||m.subscribe.length>room.players.size||new Set(m.subscribe).size!==m.subscribe.length||(!m.connected&&m.subscribe.length))return null;
+        ids.add(m.id);members.push({id:m.id,connected:m.connected,publish:m.publish,subscribe:[...m.subscribe]});
+      }
+      const publishers=new Set(members.filter(m=>m.publish).map(m=>m.id));
+      if(members.some(m=>m.subscribe.some(id=>id===m.id||!publishers.has(id))))return null;
+      return {room:room.code,generation:room.generation,epoch:p.epoch,members};
+    }catch{return null;}
+  }
   mediaPolicies(){
     const result=[];
     for(const room of this.#rooms.values()){
-      const p=room.match?.mediaPolicy?.();
-      if(p)result.push({room:room.code,generation:room.generation,...p});
+      const p=this.#readMediaPolicy(room);
+      if(p)result.push(p);
     }
     return result;
   }
-  #notifyMedia(){if(this.#mediaObserver)this.#mediaObserver(this.mediaPolicies());}
+  #notifyMedia(){
+    if(!this.#mediaObserver)return [];
+    const policies=this.mediaPolicies();
+    this.#mediaObserver(policies);
+    return policies;
+  }
   labMediaContext(token){
     requireThat(this.labEnabled&&this.#mediaObserver,'NOT_FOUND',404);
     const {room,player}=this.#auth(token);requireThat(room.match,'LAB_NOT_STARTED',409);
-    try{requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);this.#tickMatch(room,this.#now());const p=room.match.mediaPolicy?.();requireThat(p,'MEDIA_UNAVAILABLE',409);return {room:room.code,actor:player.id,generation:room.generation,epoch:p.epoch};}
-    finally{this.#notifyMedia();}
+    let policies;
+    try{requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);this.#tickMatch(room,this.#now());}
+    finally{policies=this.#notifyMedia();}
+    // Use the very snapshot sent to the media hub. Do not re-read a potentially
+    // different epoch after granting a context.
+    const p=policies.find(p=>p.room===room.code&&p.generation===room.generation);
+    requireThat(this.#mediaObserver&&p?.members.some(m=>m.id===player.id&&m.connected),'MEDIA_UNAVAILABLE',409);
+    return {room:room.code,actor:player.id,generation:room.generation,epoch:p.epoch};
   }
   #newCode() {
     for (let i = 0; i < 100; i++) {
@@ -131,6 +160,15 @@ export class Rooms {
     catch{this.#runtimeFailure(room);return false;}
   }
   #tickMatch(room,now){try{room.match.tick(now);}catch{throw this.#runtimeFailure(room);}}
+  #runMatchCommand(room,player,message,now){
+    try{return room.match.command(player.id,message,now);}
+    catch(err){
+      // Existing rule modules use uppercase error codes. Preserve their
+      // rejections, but never pass through a marked internal failure.
+      if(!(err instanceof MatchRuntimeError)&&err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message))throw new RoomError(err.message,409);
+      throw this.#runtimeFailure(room);
+    }
+  }
   #readProjection(room,player){
     try{const state=room.match.view(player.id);if(state?.round?.self?.id!==player.id||state?.spatial?.self?.id!==player.id)throw Error('WRONG_SEAT');return state;}
     catch{throw this.#runtimeFailure(room);}
@@ -170,12 +208,7 @@ export class Rooms {
     requireThat(Number.isSafeInteger(body.seq)&&body.seq>=0&&[body.x,body.z,body.yaw].every(Number.isFinite),'INVALID_MOVEMENT');
     requireThat(now-(player.lastInputAt??-Infinity)>=30,'INPUT_RATE',429);
     player.lastInputAt=now;requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);
-    try{
-      room.match.command(player.id,{type:'MOVE',seq:body.seq,x:body.x,z:body.z,yaw:body.yaw},now);
-    }catch(err){
-      if(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message))throw new RoomError(err.message,409);
-      throw err;
-    }
+    this.#runMatchCommand(room,player,{type:'MOVE',seq:body.seq,x:body.x,z:body.z,yaw:body.yaw},now);
     return {generation:room.generation,ackSeq:this.#readProjection(room,player).spatial.self.ackSeq};
   }
   labCommand(token,command){try{return this.#labCommand(token,command);}finally{this.#notifyMedia();}}
@@ -219,18 +252,23 @@ export class Rooms {
     requireThat(room.match&&command.generation===room.generation,'LAB_GENERATION',409);
     requireThat(Number.isSafeInteger(command.seq)&&command.seq>0&&command.message&&typeof command.message==='object'&&!Array.isArray(command.message),'INVALID_LAB_COMMAND');
     requireThat(this.#syncLabConnections(room),'LAB_RUNTIME_FAILURE',503);
-    const key=JSON.stringify(command.message),prior=room.receipts.get(player.id);
+    let key;try{key=JSON.stringify(command.message);}catch{throw new RoomError('INVALID_LAB_COMMAND');}
+    const prior=room.receipts.get(player.id);
     if(prior&&command.seq===prior.seq){
       requireThat(key===prior.key,'LAB_SEQUENCE_CONFLICT',409);
       this.#tickMatch(room,this.#now());return this.#labView(room,player,structuredClone(prior.ack));
     }
     requireThat(command.seq===(prior?.seq??0)+1,'LAB_SEQUENCE',409);
     requireThat(command.message.type!=='MOVE','USE_INPUT_CHANNEL',409);
-    let result;
-    try{result=room.match.command(player.id,command.message,this.#now());}
-    catch(err){if(err instanceof Error&&/^[A-Z][A-Z_]{2,63}$/.test(err.message))throw new RoomError(err.message,409);throw err;}
-    room.receipts.set(player.id,{seq:command.seq,key,ack:structuredClone(result.ack)});
-    return this.#labView(room,player,result.ack);
+    const result=this.#runMatchCommand(room,player,command.message,this.#now());
+    let ack;
+    try{
+      if(!result||!Object.hasOwn(result,'ack')||result.ack===undefined)throw Error('INVALID_ACK');
+      ack=structuredClone(result.ack);
+    }catch{throw this.#runtimeFailure(room);}
+    const state=this.#readProjection(room,player);
+    room.receipts.set(player.id,{seq:command.seq,key,ack});
+    return this.#labView(room,player,structuredClone(ack),state);
   }
    #remove(room, player, reason='PLAYER_LEFT') {
     this.#resetLab(room,reason);

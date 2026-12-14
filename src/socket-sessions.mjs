@@ -1,11 +1,12 @@
 // Authenticated per-seat Socket.IO adapter. The Rooms domain remains authoritative.
 // No broadcast rooms, replayed snapshots, or client-supplied player identities.
+import {monotonicNow} from './clock.mjs';
 function reject(code,status=400){return Object.assign(new Error(code),{code,status});}
 function validToken(v){return typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);}
 function packetError(err){return {ok:false,error:typeof err?.code==='string'&&/^[A-Z][A-Z_]{2,63}$/.test(err.code)?err.code:'INTERNAL_ERROR',status:Number.isInteger(err?.status)&&err.status>=400&&err.status<=599?err.status:500};}
 export class SocketSessions{
  #rooms;#entries=new Map();#now;#capacity;#closed=false;#onOpen;
- constructor(rooms,{now=Date.now,capacity=128,onOpen=()=>{}}={}){
+ constructor(rooms,{now=monotonicNow,capacity=128,onOpen=()=>{}}={}){
   if(!rooms?.labEnabled||!Number.isSafeInteger(capacity)||capacity<1||typeof now!=='function'||typeof onOpen!=='function')throw Error('INVALID_SOCKET_SESSIONS');
   this.#rooms=rooms;this.#now=now;this.#capacity=capacity;this.#onOpen=onOpen;
  }
@@ -16,7 +17,11 @@ export class SocketSessions{
  }
  #end(token,e,code){
   this.#drop(token,e);
-  try{if(code&&e.socket.connected)e.socket.emit('lab:error',{code});}finally{e.socket.disconnect(true);}
+  this.#terminate(e.socket,code);
+ }
+ #terminate(socket,code){
+  try{if(code&&socket.connected)socket.emit('lab:error',{code});}catch{/* notification is best effort */}
+  try{socket.disconnect(true);}catch{/* lease has already been removed */}
  }
  closeToken(token){const e=this.#entries.get(token);if(e)this.#end(token,e,'TRANSPORT_REPLACED');}
  open(socket){
@@ -39,7 +44,7 @@ export class SocketSessions{
    return true;
   }catch(err){
    if(e)this.#drop(token,e);
-   try{socket.emit('lab:error',{code:packetError(err).error});}finally{socket.disconnect(true);}
+   this.#terminate(socket,packetError(err).error);
    return false;
   }
  }
@@ -57,7 +62,7 @@ export class SocketSessions{
    const data=kind==='input'?this.#rooms.labInput(token,body):this.#rooms.labCommand(token,body);
    response={ok:true,data};
   }catch(err){response=packetError(err);}
-  ack(response);
+  try{ack(response);}catch{this.#end(token,e,'SOCKET_WRITE_FAILURE');}
  }
  refresh(){
   if(this.#closed)return;

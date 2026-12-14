@@ -3,6 +3,7 @@ import {Round} from './round.mjs';
 import {SpatialState} from './spatial.mjs';
 import {Passages,Monitor} from './auxiliary.mjs';
 import {Communication} from './communication.mjs';
+import {runtimeBoundary} from './match-errors.mjs';
 function ensure(ok,code){if(!ok)throw Error(code);}
 export function assignRoles({players,counts,order,weight,random}){
   ensure(Array.isArray(players)&&players.length>=2&&players.length<=10&&new Set(players.map(p=>p.id)).size===players.length&&players.every(p=>typeof p.id==="string"&&p.id&&["ANY","SOLDIER","IMPOSTOR"].includes(p.preference)),"INVALID_ROLE_ROSTER");
@@ -86,7 +87,7 @@ export class MatchSession {
   }
   command(actor,message,now){
     ensure(this.#ids.includes(actor)&&message&&typeof message==="object"&&!Array.isArray(message),"INVALID_COMMAND");
-    this.tick(now);let ack=null;
+    runtimeBoundary(()=>this.tick(now));let ack=null;
     ensure(this.#connected.has(actor),'PLAYER_OFFLINE');
     ensure(!this.#passages?.inside(actor)||message.type==='EXIT_PASSAGE','PASSAGE_FORBIDDEN');
     const exclusive={PICKUP_PISTOL:'PISTOL_FORBIDDEN',FIRE_PISTOL:'PISTOL_FORBIDDEN',DISCOVER_BODY:'INSPECTION_FORBIDDEN',MONITOR:'MONITOR_FORBIDDEN'};
@@ -139,7 +140,7 @@ export class MatchSession {
       case "STEP_DEFUSE":ack=this.#round.stepDefuse(actor,message.sessionId,message.seq,message.action,now);break;
       default:throw Error("INVALID_COMMAND");
     }
-    this.#sync();return {ack,state:this.view(actor)};
+    return runtimeBoundary(()=>{this.#sync();return {ack,state:this.view(actor)};});
   }
   mediaPolicy(){return this.#communication?.mediaPolicy()??null;}
   #auxiliaryView(actor,round,spatial,bodies,inside){
