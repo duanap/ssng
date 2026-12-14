@@ -145,7 +145,7 @@ async function control(type){
 async function action(message){
   const latest=snapshots.latest;
   if(commandBusy||!fresh())return false;
-  const ticket=fence.ticket();commandBusy=true;
+  const ticket=fence.ticket();halt();commandBusy=true;
   const envelope={type:'LAB_ACTION',generation:latest.generation,seq:latest.lastSequence+1,message};
   try{
     let result;
@@ -163,11 +163,11 @@ function samplePresentation(now){
   const self=prediction.sample(now,input.intent,movable()&&!commandBusy);
   return self&&self.id===sample.self.id?{...sample,self}:sample;
 }
-function setMove(x,z){if(!movable())return;input.move(x,z);$('move-value').textContent=x.toFixed(2)+' / '+z.toFixed(2);}
+function setMove(x,z){if(!movable()||commandBusy)return;input.move(x,z);$('move-value').textContent=x.toFixed(2)+' / '+z.toFixed(2);}
 function keyMove(){const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));setMove(x,z);}
 const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
 window.addEventListener('keydown',e=>{
-  const k=e.key.toLowerCase();if(!movementKeys.has(k)||e.target.closest?.('input,textarea,select')||!movable())return;
+  const k=e.key.toLowerCase();if(!movementKeys.has(k)||e.target.closest?.('input,textarea,select')||!movable()||commandBusy||hudUnmount)return;
   e.preventDefault();if(k==='q'||k==='e'){input.turn(k==='q'?-.08:.08);return;}keys.add(k);keyMove();
 });
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(keys.delete(k))keyMove();});
@@ -305,7 +305,7 @@ async function stopVoice(){
 }
 function syncVoice(){
   const p=currentVoicePolicy();
-  if(!p){if(voiceClient)void stopVoice();voiceButtons();return;}
+  if(!p){if(voiceClient||voiceBusy)void stopVoice();voiceButtons();return;}
   if(voiceClient)try{voiceClient.update(p);}catch(e){voiceStatus(e.message);void stopVoice();}
   voiceButtons();
 }
@@ -397,7 +397,7 @@ function render(){
   const vote=target=>{if(fresh()&&currentVote(snapshots.latest,{generation:f.generation,deadline:m?.deadline,target}))void action({type:'VOTE',target,voteDeadline:m.deadline});};
   keyed('votes',JSON.stringify([f.generation,m?.deadline,m?.phase,m?.voted,m?.voters,m?.ownVote,commandBusy,live]),()=>m?.phase==='VOTE'?m.voted?[paragraph('已投票：'+(m.ownVote?name(m.ownVote):'弃权'))]:[...m.voters.filter(id=>id!==r.self.id).map(id=>btn(name(id),()=>vote(id),commandBusy||!live)),btn('弃权',()=>vote(null),commandBusy||!live,'secondary')]:[]);
   $('result').hidden=r.phase!=='ENDED';$('outcome').textContent=r.outcome?(roleName[r.outcome.winner]??r.outcome.winner)+' 胜利 · '+(outcomeName[r.outcome.reason]??r.outcome.reason):'';
-  $('communication-status').textContent=c?.canPublish?'允许文字发言':'当前无发言权限；实时音频未接入';$('text').disabled=!c?.canPublish;$('send-text').disabled=!c?.canPublish;
+  $('communication-status').textContent=c?.canPublish?'允许文字发言':'当前无文字发言权限';$('text').disabled=!c?.canPublish;$('send-text').disabled=!c?.canPublish;
   keyed('messages',JSON.stringify(c?.messages??[]),()=>(c?.messages??[]).map(m=>paragraph(name(m.from)+'：'+m.text)));
   selectOptions('note-target',lobby.players.filter(p=>p.id!==r.self.id));
   keyed('notes',JSON.stringify(c?.notes??[]),()=>(c?.notes??[]).map(n=>paragraph(name(n.target)+'：'+n.text)));
@@ -422,9 +422,9 @@ async function openMobileHud(){
   hudUnmount=module.mountMobileHud(root,{
    read:()=>{
     const f=snapshots.latest,frame=pageCurrent()&&matchesLabFrame(f,lobby)?f:null;
-    return {frame,sample:frame?samplePresentation(performance.now()):null,context:{connected:fresh(),now:performance.now(),receivedAt:lastFrameAt,busy:commandBusy,players:lobby?.players??[]},monitor:monitorVisible(frame,monitorRecord)?monitorRecord:null,message:$('message').textContent,voice:{enabled:!!voiceClient?.enabled,microphone:!!voiceClient?.microphone}};
+    return {frame,sample:frame?samplePresentation(performance.now()):null,context:{connected:fresh(),now:performance.now(),receivedAt:lastFrameAt,busy:commandBusy,players:lobby?.players??[]},monitor:monitorVisible(frame,monitorRecord)?monitorRecord:null,message:$('message').textContent,voice:{available:!!currentVoicePolicy(),busy:voiceBusy||!!voiceClosing,enabled:!!voiceClient?.enabled,microphone:!!voiceClient?.microphone,status:$('voice-status').textContent}};
    },
-   dispatch:message=>action(message),move:(x,z)=>setMove(x,z),turn:delta=>{if(movable())input.turn(delta);},stop:()=>{halt();void pump();},stopVoice:()=>void stopVoice(),close:closeMobileHud
+   dispatch:message=>action(message),move:(x,z)=>setMove(x,z),turn:delta=>{if(movable()&&!commandBusy)input.turn(delta);},stop:()=>{halt();void pump();},toggleVoice:()=>void toggleVoice(),startVoiceMic:()=>void startVoiceMic(),stopVoice:()=>void stopVoice(),resumeAudio:()=>{for(const audio of $('voice-audio').querySelectorAll('audio'))void audio.play().catch(()=>voiceStatus('音频仍不可播放'));},close:closeMobileHud
   });root.focus();
  }catch(e){closeMobileHud();notice('新版 HUD 尚未构建或加载失败：'+e.message);}
  finally{hudOpening=false;render();}

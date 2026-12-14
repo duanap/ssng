@@ -6,6 +6,10 @@ function sameStamp(a,b){return !!a&&!!b&&a.generation===b.generation&&a.epoch===
 function closeResource(resource){try{resource?.close();}catch{/* local resources must still be released */}}
 
 function stopStream(stream){for(const track of stream?.getTracks?.()??[])try{track.stop();}catch{}}
+function disposeConsumer(c){
+ if(c.closed)return;c.closed=true;
+ try{c.dispose?.();}catch{}closeResource(c.resource);
+}
 
 export class VoiceClient {
  #call;#makeDevice;#capture;#sink;#notify;#policy=null;#state=null;#enabled=false;
@@ -18,7 +22,7 @@ export class VoiceClient {
  #clear(state){
   if(!state)return;
   stopStream(state.microphone);state.microphone=null;
-  for(const c of state.consumers.values()){try{c.dispose();}catch{}closeResource(c.resource);}
+  for(const c of state.consumers.values())disposeConsumer(c);
   state.consumers.clear();closeResource(state.producer);closeResource(state.send);closeResource(state.recv);
   state.producer=state.send=state.recv=null;
  }
@@ -72,14 +76,19 @@ export class VoiceClient {
   s.busy=true;
   try{
    const join=await this.#join(s),permitted=new Map(join.producers.filter(p=>this.#policy.subscribe.includes(p.owner)&&typeof p.id==="string").map(p=>[p.owner,p.id]));
-   for(const [owner,c] of s.consumers)if(permitted.get(owner)!==c.producerId){try{c.dispose();}catch{}closeResource(c.resource);s.consumers.delete(owner);}
+   for(const [owner,c] of s.consumers)if(permitted.get(owner)!==c.producerId){disposeConsumer(c);s.consumers.delete(owner);}
    for(const [owner,producerId] of permitted){
     if(s.consumers.has(owner))continue;
     const recv=await this.#transport(s,"recv"),info=await this.#request(s,"CONSUME",{transportId:recv.id,owner,rtpCapabilities:s.device.recvRtpCapabilities});
     need(info.kind==="audio"&&info.producerId===producerId,"INVALID_VOICE_CONSUMER");
-    const resource=await recv.consume(info);let dispose=null;
-    try{this.#current(s);dispose=this.#sink(resource.track,owner);need(typeof dispose==="function","INVALID_AUDIO_SINK");await this.#request(s,"RESUME",{owner,id:info.id});s.consumers.set(owner,{resource,dispose,producerId});}
-    catch(err){try{dispose?.();}catch{}closeResource(resource);throw err;}
+    const resource=await recv.consume(info),entry={resource,dispose:null,producerId,closed:false};
+    try{
+     this.#current(s);entry.dispose=this.#sink(resource.track,owner);need(typeof entry.dispose==="function","INVALID_AUDIO_SINK");
+     // Register before the asynchronous resume: an epoch change must remove
+     // the local audio sink immediately even when the network never answers.
+     s.consumers.set(owner,entry);
+     await this.#request(s,"RESUME",{owner,id:info.id});
+    }catch(err){if(s.consumers.get(owner)===entry)s.consumers.delete(owner);disposeConsumer(entry);throw err;}
    }
    this.#notify(s.microphone?"麦克风已开启":"语音已连接");
   }catch(err){await this.#abort(s,err);}finally{s.busy=false;}
