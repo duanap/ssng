@@ -162,11 +162,12 @@ test('ten-seat task sessions and meeting ballots are private to each authenticat
  const ownerIndex=frames.findIndex(v=>v.state.round.self.role==='SOLDIER'),owner=f.all[ownerIndex];
  const task=frames[ownerIndex].state.round.tasks[0],session=f.act(owner,{type:'BEGIN_TASK',taskId:task.id}).ack;
  const privateFrames=f.all.map(p=>f.state(p));
+ const taskIds=privateFrames.map(view=>new Set(view.state.round.tasks.map(task=>task.id)));
  for(const [i,view] of privateFrames.entries()){
   const round=view.state.round;
-  assert.deepEqual(round.tasks.map(x=>x.id).filter(id=>!frames[i].state.round.tasks.some(t=>t.id===id)),[]);
   if(i===ownerIndex)assert.equal(round.activeTask.sessionId,session.sessionId);
   else{assert.equal(round.activeTask,null);assert.ok(!JSON.stringify(view).includes(session.sessionId));}
+  for(let j=0;j<frames.length;j++)if(i!==j)for(const task of frames[j].state.round.tasks)assert.ok(!taskIds[i].has(task.id),'another seat task ID leaked into this seat');
  }
  const living=f.all.filter(p=>f.state(p).state.round.self.alive);
  const caller=living.find(p=>p!==owner&&f.state(p).state.nearby?.hall);assert.ok(caller);
