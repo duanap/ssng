@@ -1,3 +1,38 @@
+# SSNG engineering status: 2026-12-14 / stages 31–32 (partial acceptance)
+
+Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
+
+## Stage 31: realtime lease correction and native validation
+
+- Room frame renewal now checks the target room's exact seat grace and idle deadlines, detects expiration of any member and rechecks the current match generation before renewing the caller's lease. Expired server-push connections and old generation frames cannot resurrect seats or retain an obsolete match. Healthy high-frequency frames avoid unnecessary connection sync; actual connection changes still update. A projection fault immediately revokes the affected room's media policy.
+- Added eight tests including actual Node TCP/HTTP NDJSON adapter test with a deterministic clock and match double, not the complete createApp integration. The real TCP test verifies expired session and generation error termination, no additional private projection, and unrelated stream continuity.
+
+## Stage 32: attributable acceptance results
+
+- Local verify:delivery adds independent replica-readiness step and records package version, actual Git HEAD and clean worktree before/after checks, Node version/platform/arch. A missing, dirty, or changed checkout cannot count as complete selected acceptance. Failed/blocked steps (including requested browser checks) remain explicitly notCovered. Production remains false even if all selected checks pass.
+- Five additional runner tests; real filesystem/Git repository checks and npm subprocess success/failure against a temporary fixture package, not real SSNG build results. Direct pinned package checks do not certify transitive lockfile reproducibility.
+
+## Verification evidence
+
+- Native Node 22.16.0: 18/18 (stream-leases 8, delivery-runner 10). Actual Node crypto, HTTP, Git and npm subprocesses as applicable, with deliberate match/clock/transport test doubles. All ten repository source/test files in this reconstructed native subset match the candidate Git blobs:
+  - 836af45de0b6a1494fbd04f9c2a5e52285972436 src/clock.mjs
+  - 5963dcbf08fb1ccf72f66275d868de6c0ffbddf0 src/lab-stream.mjs
+  - 196f1b0463fe79320688251e5131ff793fb07ad1 src/match-errors.mjs
+  - 1e20e97ddd61381610e27e700f347595060dbf16 src/rooms.mjs
+  - b57e32151c64a52a8218545c8b11e0b10811d131 src/rules.mjs
+  - 41a5065689c0d4592b2161da255c364acf9bb541 src/socket-sessions.mjs
+  - 09ac7b672ff09430c1d2517a1e234cacef164d63 public/exile-mode.js
+  - 0faad1317b4e480e68bd81dc8577dda42d80fb63 test/stream-leases.test.mjs
+  - a0421908063dca0d94338a22f9e5aba098703cbe tools/verify-delivery.mjs
+  - eded596a7e0be2bd09e60a1fb970bf49fdf22e63 test/delivery-runner.test.mjs
+- Connector JavaScript: 33 additional distinct existing cases passed (fault-containment 7, mixed socket-room 3, ten-seat matrix 18, lab-realtime 5), actual domain/adapter modules with deterministic crypto/clock/clone/assertion and transport substitutes. Seven new lease cases were also executed here before native verification; not counted twice.
+- 51 distinct passed cases across these limited environments, 13 added root tests; stage 30 declared 303 root / 306 total becomes 316 root / 319 total. Declared count is not a full test run.
+- Actual Chromium/Playwright headless preflight opened a local blank page at 844x390 and read a heading. This proves the browser executable can launch, not application/HUD acceptance.
+- Git ls-remote fails DNS (Could not resolve host: github.com); codeload and raw source access not available through retrieval. Full checkout, full npm run check, optional dependency builds (Vue, Three, esbuild, Socket.IO, mediasoup, Rapier), actual SSNG browser/phone/WebRTC and full native integration remain unverified. Do not present the reconstructed subset or temporary package runner as an entire clean Git checkout.
+- Original map measurements, MEDICINE/LAB_RESTART verified mechanics, licensed final models/audio, all G1–G5 gates remain unresolved. T31–T32 advance reliability and acceptance tooling, not formal original-game release. No additional speculative features or rendering.
+
+## Previous stage
+
 # SSNG engineering status: 2026-12-14 / stages 27–30 (partial original-content progress)
 
 Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
