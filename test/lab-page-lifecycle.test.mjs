@@ -38,3 +38,19 @@ test("old vote callback cannot submit into a newer meeting even with identical v
 test("text draft retained on failure and cleared only after acknowledged unchanged submission",async()=>{const h=await harness(source,deps);h.api.load(lobbyFor(),frameFor());const field=h.get("text");field.value="hello";h.handle(async(path)=>path==="/api/lab/command"?response({error:"TEXT_RATE"},429):response(frameFor({r:2})));await h.get("text-form").event("submit");eq(field.value,"hello");let release;h.handle(()=>new Promise(r=>release=r));const p=h.get("text-form").event("submit");field.value="new draft";release(response(frameFor({r:3,seq:1})));await p;eq(field.value,"new draft");h.handle(async()=>response(frameFor({r:4,seq:2})));await h.get("text-form").event("submit");eq(field.value,"");});
 test("host start carries current lobby generation after reset",async()=>{const h=await harness(source,deps);h.api.load(lobbyFor(2,false),frameFor({g:1}));h.get("lab-suite").value="FULL";h.get("exile-mode").value="OPEN";h.handle(async path=>path==="/api/lab/command"?response(frameFor({g:3})):response(lobbyFor(2,false)));await h.api.control("LAB_START");eq(h.requests[0].body,{type:"LAB_START",generation:2,suite:"FULL",exileMode:"OPEN"});});
 test("cancel action carries exact active task session",async()=>{const h=await harness(source,deps),f=frameFor();f.state.round.tasks=[{id:"t",type:"WIRE",completed:false}];f.state.round.activeTask={sessionId:"new-session",taskId:"t",seq:0,done:false,challenge:{left:["red"],right:["red"],links:[null]}};h.api.load(lobbyFor(),f);h.handle(async()=>response(frameFor({r:2,seq:1})));h.get("cancel-task").event("click");eq(h.requests[0].body.message,{type:"CANCEL_TASK",sessionId:"new-session"});});
+
+test("automatic meter confirmation only requests a due server validation and ignores an old button",async()=>{
+ const h=await harness(source,deps),f=frameFor();
+ f.state.round.activeDefuse={sessionId:"meter-a",taskId:"x",seq:1,done:false,expires:5000,challenge:{value:.6,at:50,decayPerMs:.0001,dwell:0,dwellMs:1000,slot:2}};
+ h.api.load(lobbyFor(),f);
+ // The last 100ms timer is the meter-confirmation scheduler.
+ const run=h.timers.filter(t=>t.ms===100).at(-1).fn;
+ const old=h.get("challenge").children.at(-1);
+ run();eq(h.requests.length,0);
+ const next=frameFor({r:2});next.state.round.activeDefuse={...f.state.round.activeDefuse,sessionId:"meter-b"};
+ h.api.accept(next);old.event("click");eq(h.requests.length,0);
+ const due=frameFor({r:22});due.state.round.activeDefuse={...next.state.round.activeDefuse};
+ h.api.accept(due);h.handle(async()=>response(frameFor({r:23,seq:1})));
+ run();eq(h.requests.length,1);eq(h.requests[0].body.message,{type:"STEP_DEFUSE",sessionId:"meter-b",seq:2,action:{type:"UPDATE"}});
+ for(let i=0;i<10;i++)await Promise.resolve();
+});

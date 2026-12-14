@@ -195,10 +195,6 @@ function taskStep(kind,s,act){
   const r=snapshots.latest?.state.round,message=taskCommand(r,s.sessionId,s.seq,act);
   if(message&&!commandBusy)void action(message);
 }
-function latestTaskStep(act){
-  const active=activeChallenge(snapshots.latest?.state.round);
-  if(active)taskStep(active.type,active.session,act);
-}
 function serverDisplayTime(){
   const at=snapshots.latest?.state.spatial.at??0;
   return at+Math.min(250,Math.max(0,performance.now()-lastFrameAt));
@@ -252,10 +248,10 @@ function renderTask(r){
       return [paragraph('逐个检查玩偶，寻找隐藏物。'),g];
     });
   }else if(type==='MOTOR'){
-    keyed('challenge','motor:'+s.sessionId,()=>{
+    keyed('challenge','motor:'+s.sessionId+':'+s.seq,()=>{
       const output=document.createElement('p');output.id='motor-value';
       const progress=document.createElement('progress');progress.id='motor-bar';progress.max=1;
-      const stop=btn('停止当前转盘',()=>{const a=activeChallenge(snapshots.latest?.state.round);if(a?.type==='MOTOR'&&a.session.sessionId===s.sessionId)taskStep(a.type,a.session,{type:'STOP',ring:a.session.challenge.index});});stop.id='motor-stop';
+      const stop=btn('停止当前转盘',()=>send({type:'STOP',ring:c.index}));stop.id='motor-stop';
       return [paragraph('在目标角度停止，依次完成三个转盘。'),output,progress,stop];
     });
     const ring=c.rings[c.index];
@@ -275,10 +271,10 @@ function renderTask(r){
       return [paragraph('将四个门锁滑至中间刻度。'),g];
     });
   }else if(type==='BOMB_DEFUSE'){
-    keyed('challenge','meter:'+s.sessionId,()=>{
+    keyed('challenge','meter:'+s.sessionId+':'+s.seq,()=>{
       const output=document.createElement('p');output.id='meter-value';
       const progress=document.createElement('progress');progress.id='meter-bar';progress.max=1;
-      const tap=btn('点击维持光标',()=>{const a=activeChallenge(snapshots.latest?.state.round);if(a?.type==='BOMB_DEFUSE'&&a.session.sessionId===s.sessionId)taskStep(a.type,a.session,{type:'TAP'});});tap.id='meter-tap';
+      const tap=btn('点击维持光标',()=>send({type:'TAP'}));tap.id='meter-tap';
       return [output,progress,tap];
     });
     const d=displayMeter(c,serverDisplayTime());
