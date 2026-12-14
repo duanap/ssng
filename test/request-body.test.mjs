@@ -35,5 +35,5 @@ test('invalid JSON, scalar and array payloads are rejected',async()=>{
 test('invalid content length and invalid parser limits fail closed',async()=>{
  const f=request({length:'2.5',parts:['{}']});
  await assert.rejects(readJson(f.req),e=>e.code==='INVALID_CONTENT_LENGTH'&&e.status===400);
- assert.throws(()=>readJson(request().req,0),/INVALID_BODY_LIMIT/);
+ await assert.rejects(readJson(request().req,0),/INVALID_BODY_LIMIT/);
 });
