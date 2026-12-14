@@ -13,7 +13,7 @@ async function hash(b){return [...new Uint8Array(await crypto.subtle.digest('SHA
 function json(b){try{return JSON.parse(decode(b));}catch{throw Error('INVALID_PACKAGE_JSON');}}
 export function validateActorManifest(a){
  const x=a?.asset,c=a?.clips;
- need(a?.schemaVersion===1&&a.kind==='ROLE_NEUTRAL_ACTOR_CANDIDATE'&&a.productionAllowed===false&&a.roleNeutral===true&&typeof x?.path==='string'&&pathPattern.test(x.path)&&typeof x.sha256==='string'&&hashPattern.test(x.sha256)&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&x.bytes<=15_000_000&&x.license==='INDEPENDENT_OR_LICENSED'&&typeof x.licenseRecord==='string'&&x.licenseRecord.trim()&&typeof c?.idle==='string'&&c.idle.trim()&&typeof c.walk==='string'&&c.walk.trim()&&c.idle!==c.walk&&Number.isFinite(a.forwardYawOffset)&&Math.abs(a.forwardYawOffset)<=Math.PI*2,'INVALID_ACTOR_MANIFEST');
+ need(a?.schemaVersion===1&&a.kind==='ROLE_NEUTRAL_ACTOR_CANDIDATE'&&a.productionAllowed===false&&a.roleNeutral===true&&typeof x?.path==='string'&&pathPattern.test(x.path)&&typeof x.sha256==='string'&&hashPattern.test(x.sha256)&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&x.bytes<=15_000_000&&x.license==='INDEPENDENT_OR_LICENSED'&&typeof x.licenseRecord==='string'&&x.licenseRecord.trim().length>0&&x.licenseRecord.length<=1024&&!/[\\p{C}]/u.test(x.licenseRecord)&&typeof c?.idle==='string'&&c.idle.trim()&&typeof c.walk==='string'&&c.walk.trim()&&c.idle!==c.walk&&Number.isFinite(a.forwardYawOffset)&&Math.abs(a.forwardYawOffset)<=Math.PI*2,'INVALID_ACTOR_MANIFEST');
  return {asset:{path:x.path,sha256:x.sha256,bytes:x.bytes,license:x.license,licenseRecord:x.licenseRecord},clips:{idle:c.idle,walk:c.walk},forwardYawOffset:a.forwardYawOffset};
 }
 function visibleNodes(g){

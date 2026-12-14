@@ -203,3 +203,10 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 
 - Added a createApp-level native HTTP test using real Rooms and Node Agent keep-alive. It sequences chunked oversized create (413), health (200), wrong media type (415), health (200) on one socket and asserts the client source port remains the same. Test is part of existing `test:server-hardening` command.
 - The parser unit tests were previously native-tested; the new complete createApp test has not yet run in this constrained environment because the full checkout is unavailable. It must not be counted as passed until the user runs it in a complete checkout.
+
+
+# SSNG engineering status: 2026-12-14 / stage 40 (asset provenance intake)
+
+- Map candidate and role-neutral actor manifests now both require a bounded, non-empty, control-character-free `licenseRecord` alongside the independent/licensed enum and REVIEW evidence reference.
+- Updated scene bundle/map test fixtures and added negative checks for missing map attribution and blank actor attribution. These are structural intake checks only; they do not authenticate a license, create assets, approve a scene or close G4/G5.
+- No map/actor GLB or visual reference was created. Original-map geometry and all replica evidence gates remain unchanged.

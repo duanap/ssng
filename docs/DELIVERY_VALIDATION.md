@@ -81,3 +81,8 @@ npm ci --ignore-scripts --offline --no-audit --no-fund
 新增真实 `createApp` HTTP 测试：同一个 keep-alive socket 连续提交超限 chunked JSON、健康检查、不支持的媒体类型和第二次健康检查。要求 413/415 错误正确返回、请求体排空、同一 socket 继续可用。测试走真实 `node:http`、真实 `Rooms` 和服务端请求处理器，不是独立 parser stub。该测试已纳入 `npm run test:server-hardening`；当前由于无法克隆完整仓库，尚未在本轮本机执行。
 
 Workspace/link package entries are rejected rather than silently skipped; optional packages are expected to resolve from registry tarballs. A future workspace migration must add an explicit reviewed schema and lock validation.
+
+
+## Stage 40：地图资产许可溯源字段
+
+地图 GLB 候选与角色 GLB 候选统一要求 `licenseRecord`：非空、最多 1024 字符且不含控制字符；结构审计仍要求对应 REVIEW 证据。该字段只保证存在可追溯的审计索引，不把文本声明自动等同于真实许可。现有 JSON-only 测试夹具已明确标注为 synthetic，不作为可发布素材。

@@ -9,7 +9,7 @@
 - evidence 每项包含同版本、来源 URL、定位说明（视频时间段、截图定位或测量记录）与类型 SCREENSHOT/WALKTHROUGH/MEASUREMENT/REVIEW。所有测量和可达路径逐项引用；提供证据字符串不等于已经证实，必须人工复核。
 - rooms 必须含八个原版房间及有效多边形；walls 为带高度的 AABB；paths 含起止房间、可走折线、同版本录像证据。检查自交、越界、扩张墙体碰撞、房间图连通。
 - tasks 为八类常规任务点；emergencies 为紧急候选点；spawns/meetingSeats 支持十人；hallButton、monitor、passages.nodes/links 均有明确房间与证据。通道不能从截图虚线推断。候选数量要求仅是当前接口接收条件，不声明原版具体站点数量。
-- asset: 本地独立制作或合法授权的单文件 GLB，路径 assets/*.glb，精确字节数及 SHA-256，关联审核证据。
+- asset: 本地独立制作或合法授权的单文件 GLB，路径 assets/*.glb，精确字节数及 SHA-256，licenseRecord 必须填写可追溯的许可/归属记录（1–1024 字符，不接受控制字符或空白），并关联 REVIEW 审核证据。该字段是审计索引，不会自动证明授权真实。
 
 `validateSceneCandidate` 只返回 STRUCTURAL_ONLY，不修改 G1、G2 或 productionAllowed。仓库未附候选地图；测试中任意坐标均为孤立校验夹具。
 

@@ -20,7 +20,7 @@ review-candidate/
     actor.glb
 ```
 
-map.json 遵循 SCENE_PACKAGE.md 中 MEASURED_MAP_CANDIDATE v1 的已有测量证据 schema。资产相对路径可自定义为 assets/ 下一个安全的 GLB 文件名。actor.json 的结构为：
+map.json 遵循 SCENE_PACKAGE.md 中 MEASURED_MAP_CANDIDATE v1 的已有测量证据 schema。map.json 的 asset 对象除 path/sha256/bytes/license 外，还必须包含实际许可与归属依据的 licenseRecord（非空、最多 1024 字符）。资产相对路径可自定义为 assets/ 下一个安全的 GLB 文件名。actor.json 的结构为：
 
 ```json
 {
