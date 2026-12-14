@@ -126,6 +126,10 @@ test('every transitive lock entry must include a version, HTTPS resolution and i
  mkdirSync(join(dir,'node_modules','socket.io'),{recursive:true});writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.4'}));
  mkdirSync(join(dir,'node_modules','transitive'),{recursive:true});writeFileSync(join(dir,'node_modules','transitive','package.json'),JSON.stringify({version:'1.2.3'}));
  assert.deepEqual(dependencyProblems(root,'network'),[]);
+ // npm may omit platform-specific optional dependencies.
+ lock.packages['node_modules/other-platform']={...transitive,optional:true};
+ writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ assert.deepEqual(dependencyProblems(root,'network'),[]);
  lock.packages['node_modules/transitive'].resolved='http://registry.npmjs.org/transitive/-/transitive-1.2.3.tgz';
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  assert.deepEqual(dependencyProblems(root,'network'),['node_modules/transitive: HTTPS package resolution missing']);

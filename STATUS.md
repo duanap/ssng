@@ -435,3 +435,11 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 
 - Two additional Node test cases since 0.43.0-dev: FULL challenge generation matrix and exact task TTL/session fencing. Declared root tests: 382; including optional packages: 385.
 - Root package and lock advanced together to 0.44.0-dev. No dependency changes.
+
+# V1.0 frozen closeout / 2026-12-15
+
+Only F01–F14 remain; T63 onward is cancelled. No new version was created (0.44.0-dev). F01 removed 19 redundant test script aliases, four redundant/experimental test files, duplicate test cases, and reduced 1,000-seed matrices to representative samples. Critical room, match, privacy, authority, task, reconnect and HTTP regressions remain. Rapier remains an optional experiment. Fixed stale password solvers, optional-platform dependency preflight, and HUD browser acceptance so it opens the real task at the station rather than injecting an out-of-band command after movement. Current README, development plan and test plan supersede historical commands.
+
+Actual Node.js 22.16.0 native task regression: 14/14 passed on the reconstructed six-file source subset from candidate 80af1a8; Git blob hashes verified against the repository. This is not a full checkout or a full npm run check. Clone and npm registry DNS failures prevent complete native root checkout and optional dependency installation/build. No fake lockfiles. F02 remains blocked.
+
+F03/F06/F07/F08: publicly available historical material reviewed; the 2021-04-16 video page is an unverified lead, not a viewed recording. Original map dimensions and two missing task interactions are not confirmed. F04/F05/F09/F10 cannot be finalized without the verified original reference and visual permission; no fabricated assets or gameplay. Existing experimental HUD smoke has been corrected but is not executed without a built bundle. F11/F12 actual voice and ten-person complete game/device acceptance remain blocked; F13 is limited to discovered real defects; F14 not performed. Do not bypass production gate or add peripheral engineering.

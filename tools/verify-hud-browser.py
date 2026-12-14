@@ -92,6 +92,37 @@ def verify(base, chromium):
             other.get_by_role('button', name='返回对局').click()
             print('PASS two landscape HUDs, no substitute map, private notes, overlay controls', flush=True)
 
+            soldier, soldier_state = None, None
+            for player in (a, b):
+                candidate = request('/api/lab/state', token=player['token'])
+                if candidate['state']['round']['self']['role'] == 'SOLDIER':
+                    soldier, soldier_state = player, candidate
+                    break
+            assert soldier and soldier_state
+            # Open via the actual HUD while the soldier is still at the task station.
+            task_page = host if soldier is a else guest
+            task_page.locator('.sg-actions').get_by_role('button', name='破译密码', exact=True).click()
+            dialog = task_page.locator('.sg-task-dialog[aria-label="破译密码"]')
+            expect(dialog).to_be_visible(timeout=8000)
+            expect(dialog.get_by_text('中间位是', exact=False)).to_be_visible()
+            expect(dialog.get_by_text('首位', exact=False)).to_be_visible()
+            digit_buttons = dialog.locator('.sg-task-grid button:visible')
+            assert digit_buttons.count() == 3
+            for index in range(digit_buttons.count()):
+                box = digit_buttons.nth(index).bounding_box()
+                assert box and box['height'] >= 44, f"password touch target below 44px: {box}"
+            challenge = request('/api/lab/state', token=soldier['token'])['state']['round']['activeTask']['challenge']
+            assert 'answer' not in challenge and len(challenge['clues']) == 2
+            digit = digit_buttons.nth(0).inner_text().strip()
+            digit_buttons.nth(0).click()
+            expect(dialog.get_by_text('输入：' + digit, exact=False)).to_be_visible(timeout=5000)
+            stepped = request('/api/lab/state', token=soldier['token'])['state']['round']['activeTask']
+            assert len(stepped['challenge']['entry']) == 1
+            dialog.get_by_role('button', name='关闭任务', exact=True).click()
+            expect(dialog).to_have_count(0, timeout=5000)
+            assert request('/api/lab/state', token=soldier['token'])['state']['round']['activeTask'] is None
+            print('PASS password task overlay, private challenge, sequence dispatch and 44px touch targets', flush=True)
+
             before = pos(b)
             box = guest.locator('.sg-joystick').bounding_box()
             x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
@@ -106,40 +137,6 @@ def verify(base, chromium):
             guest.wait_for_timeout(450)
             assert distance(stopped, pos(b)) < .05, 'movement continued after pointer release'
             print('PASS movement and release through real browser pointer input', flush=True)
-
-            soldier, soldier_state = None, None
-            for player in (a, b):
-                candidate = request('/api/lab/state', token=player['token'])
-                if candidate['state']['round']['self']['role'] == 'SOLDIER':
-                    soldier, soldier_state = player, candidate
-                    break
-            assert soldier and soldier_state
-            password = next(task for task in soldier_state['state']['round']['tasks'] if task['type'] == 'PASSWORD')
-            request('/api/lab/command', {
-                'type': 'LAB_ACTION', 'generation': g,
-                'seq': soldier_state['lastSequence'] + 1,
-                'message': {'type': 'BEGIN_TASK', 'taskId': password['id']},
-            }, soldier['token'])
-            task_page = host if soldier is a else guest
-            dialog = task_page.locator('.sg-task-dialog[aria-label="破译密码"]')
-            expect(dialog).to_be_visible(timeout=8000)
-            expect(dialog.get_by_text('中间位是', exact=False)).to_be_visible()
-            expect(dialog.get_by_text('首位', exact=False)).to_be_visible()
-            digit_buttons = dialog.locator('.sg-task-grid button:visible')
-            assert digit_buttons.count() == 3
-            for index in range(digit_buttons.count()):
-                box = digit_buttons.nth(index).bounding_box()
-                assert box and box['height'] >= 44, f"password touch target below 44px: {box}"
-            challenge = request('/api/lab/state', token=soldier['token'])['state']['round']['activeTask']['challenge']
-            assert 'answer' not in challenge and len(challenge['clues']) == 2
-            digit_buttons.nth(0).click()
-            task_page.wait_for_timeout(300)
-            stepped = request('/api/lab/state', token=soldier['token'])['state']['round']['activeTask']
-            assert len(stepped['challenge']['entry']) == 1
-            dialog.get_by_role('button', name='关闭任务', exact=True).click()
-            task_page.wait_for_function("document.querySelector('#task-panel')?.hidden === true", timeout=5000)
-            assert request('/api/lab/state', token=soldier['token'])['state']['round']['activeTask'] is None
-            print('PASS password task overlay, private challenge, sequence dispatch and 44px touch targets', flush=True)
 
             host.locator('.sg-actions').get_by_role('button', name='紧急会议', exact=True).click()
             for page in (host, guest):
