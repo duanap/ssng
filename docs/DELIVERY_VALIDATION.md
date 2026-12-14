@@ -63,3 +63,14 @@ dcc26737da4a95b7579c859e5ecb5769e400ebde tools/verify-scene-package.mjs
 对声明了 dependencies/devDependencies/optionalDependencies 的可选子包，交付预检要求 npm lockfileVersion 2/3、锁文件根包 name/version 与 package.json 一致、依赖声明精确一致、直接包记录版本与固定版本一致，并继续核对实际 node_modules 直接版本。缺失或损坏 lockfile、声明漂移、直接包版本漂移均 BLOCKED。此检查不代替 `npm ci`、完整 transitive integrity 检查或原生构建；当前可见子包尚无 package-lock.json，因此真实场景/语音/Socket.IO/Rapier 构建将保持 BLOCKED，不能用仅有直接版本号的 package.json 宣称可复现。不会自动生成伪锁文件或联网安装依赖。
 
 锁文件检查同时核对 lock 根包 name/version、dependencies/devDependencies/optionalDependencies 的精确声明，以及直接 node_modules 包版本。不会将 package-lock 文件存在本身视为完整可复现证明。
+
+
+## Stage 37：根项目锁文件与离线安装
+
+根项目没有第三方依赖，已由 npm 10 在离线模式生成 v3 `package-lock.json`。交付计划新增 root-lock 步骤，先执行离线干净安装，再执行 root check。锁文件验收对根包也强制执行；可选子包还逐项核对所有 node_modules 锁记录的版本、HTTPS resolved 和 SRI integrity。没有生成第三方依赖的虚构锁文件。
+
+```sh
+npm ci --ignore-scripts --offline --no-audit --no-fund
+```
+
+根项目离线安装通过不代表 Three.js/Socket.IO/mediasoup/Rapier 子包已经可安装；它们仍因没有真实 package-lock 和 npm Registry 不可达而 BLOCKED。

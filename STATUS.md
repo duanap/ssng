@@ -190,3 +190,10 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Added 22 root tests. Prior declared 316 root / 319 total becomes 338 root / 341 total. Declared test count is not full-suite pass count.
 - `git ls-remote https://github.com/duanap/ssng.git` still fails DNS resolution (`Could not resolve host: github.com`). Full checkout, `npm run check`, complete `test:server-hardening`, complete native integration suite and actual optional builds remain unverified. Server createApp integration tests are present but were not counted as executed in this constrained environment.
 - Original map geometry, verified MEDICINE/LAB_RESTART mechanics, final licensed assets, actual mobile browser/gameplay, real voice, G1–G5 release gates remain unresolved. No main merge, deployment, GitHub Actions, paid GitHub feature, Docker or database introduced.
+
+
+# SSNG engineering status: 2026-12-14 / stage 37 (root dependency lock)
+
+- Root package version advanced to 0.37.0-dev. npm 10.9.2 generated package-lock v3 offline from the dependency-free root manifest; root has no third-party dependencies. Verified `npm ci --ignore-scripts --offline --no-audit --no-fund` in a clean fixture using the same manifest/lock structure. No registry fetch required.
+- Delivery plan adds root-lock (offline npm ci) before root-check. Root package now also requires a valid lockfile, even when dependency-free. Optional packages require lockfile root identity, exact dependency declarations, every node_modules entry version, HTTPS resolved URL and SRI integrity, plus installed direct package versions.
+- Root lock committed in this stage; optional package lockfiles intentionally not invented. npm Registry DNS EAI_AGAIN and GitHub DNS resolution failure remain external blockers.

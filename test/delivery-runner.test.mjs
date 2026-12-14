@@ -8,7 +8,7 @@ import {deliveryPlan,dependencyProblems,verifyDelivery,checkoutEvidence} from '.
 
 test('delivery plan is local only and continues every independent step after failure',()=>{
  const ids=[],report=verifyDelivery({inspect:()=>[],run:step=>{ids.push(step.id);return {ok:step.id!=='root-check',status:step.id==='root-check'?1:0};}});
- assert.deepEqual(ids,deliveryPlan().map(s=>s.id));assert.equal(report.failed,1);assert.equal(report.passed,7);assert.equal(report.exitCode,1);assert.equal(report.productionAllowed,false);
+ assert.deepEqual(ids,deliveryPlan().map(s=>s.id));assert.equal(report.failed,1);assert.equal(report.passed,8);assert.equal(report.exitCode,1);assert.equal(report.productionAllowed,false);
  assert.ok(deliveryPlan().every(s=>!s.args.includes('install')&&!s.args.includes('deploy')));
 });
 test('missing dependencies block only their own steps, and browser smoke is opt-in',()=>{
@@ -27,7 +27,9 @@ test('dependency preflight checks actual pinned metadata, not just a node_module
  writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
  writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.3'}));
  assert.deepEqual(dependencyProblems(root,'network'),['package-lock.json missing or unreadable; dependency tree is not locked','socket.io: installed 4.8.3, expected 4.8.4','socket.io-client: missing']);
- const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies},'node_modules/socket.io':{version:'4.8.4'},'node_modules/socket.io-client':{version:'4.8.4'}}};
+ const integrity='sha512-'+Buffer.from('verified-test-integrity').toString('base64');
+ const resolved=name=>'https://registry.npmjs.org/'+name+'/-/'+name.split('/').at(-1)+'-4.8.4.tgz';
+ const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies},'node_modules/socket.io':{version:'4.8.4',resolved:resolved('socket.io'),integrity},'node_modules/socket.io-client':{version:'4.8.4',resolved:resolved('socket.io-client'),integrity}}};
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  assert.deepEqual(dependencyProblems(root,'network'),['socket.io: installed 4.8.3, expected 4.8.4','socket.io-client: missing']);
  mkdirSync(join(dir,'node_modules','socket.io-client'),{recursive:true});writeFileSync(join(dir,'node_modules','socket.io-client','package.json'),JSON.stringify({version:'4.8.4'}));
@@ -69,12 +71,15 @@ function gitFixture(t,scripts={}){
   const r=spawnSync('git',args,{cwd:root,encoding:'utf8',timeout:10000});
   assert.equal(r.status,0,r.error?.message??r.stderr);return r.stdout.trim();
  };
- git('init','-q');writeFileSync(join(root,'package.json'),JSON.stringify({version:'0.32.0-dev',scripts}));
- git('add','package.json');git('-c','user.name=SSNG test','-c','user.email=ssng-test@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture');
+ git('init','-q');
+ const manifest={name:'ssng-fixture',version:'0.37.0-dev',scripts};
+ writeFileSync(join(root,'package.json'),JSON.stringify(manifest));
+ writeFileSync(join(root,'package-lock.json'),JSON.stringify({name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version}}}));
+ git('add','package.json','package-lock.json');git('-c','user.name=SSNG test','-c','user.email=ssng-test@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture');
  return {root,git};
 }
 test('actual git provenance rejects dirty files, untracked files and nested directories',t=>{
- const f=gitFixture(t);const baseline=checkoutEvidence(f.root);assert.equal(baseline.clean,true);assert.equal(baseline.commit,f.git('rev-parse','HEAD'));assert.equal(baseline.version,'0.32.0-dev');
+ const f=gitFixture(t);const baseline=checkoutEvidence(f.root);assert.equal(baseline.clean,true);assert.equal(baseline.commit,f.git('rev-parse','HEAD'));assert.equal(baseline.version,'0.37.0-dev');
  writeFileSync(join(f.root,'new.txt'),'untracked');assert.equal(checkoutEvidence(f.root).clean,false);rmSync(join(f.root,'new.txt'));
  writeFileSync(join(f.root,'package.json'),'{"version":"changed"}');assert.equal(checkoutEvidence(f.root).clean,false);
  const sub=join(f.root,'nested');mkdirSync(sub);writeFileSync(join(sub,'package.json'),'{"version":"nested"}');assert.equal(checkoutEvidence(sub).commit,null);
@@ -82,8 +87,8 @@ test('actual git provenance rejects dirty files, untracked files and nested dire
 test('native subprocess runner records actual success, nonzero exit and missing optional dependency',t=>{
  const f=gitFixture(t,{check:'node -e "process.exit(0)"','replica:readiness':'node -e "process.exit(7)"'});
  const r=verifyDelivery({root:f.root,inspect:(_,pkg)=>pkg==='.'?[]:['fixture optional dependencies unavailable']});
- assert.equal(r.source.attributable,true);assert.equal(r.steps[0].state,'PASS');
- assert.deepEqual(r.steps[1],{id:'replica-readiness',state:'FAIL',reason:'exit 7'});
+ assert.equal(r.source.attributable,true);assert.equal(r.steps[0].state,'PASS');assert.equal(r.steps[1].state,'PASS');
+ assert.deepEqual(r.steps[2],{id:'replica-readiness',state:'FAIL',reason:'exit 7'});
  assert.equal(r.failed,1);assert.equal(r.blocked,6);assert.equal(r.exitCode,1);assert.equal(r.selectedChecksComplete,false);
 });
 
@@ -93,7 +98,9 @@ test('lockfile declarations and direct package records must match pinned manifes
  const manifest={name:'client-fixture',version:'1.0.0',dependencies:{three:'0.187.0'},devDependencies:{esbuild:'0.28.2'}};
  writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
  assert.deepEqual(dependencyProblems(root,'client3d'),['package-lock.json missing or unreadable; dependency tree is not locked','three: missing','esbuild: missing']);
- const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies,devDependencies:manifest.devDependencies},'node_modules/three':{version:'0.187.0'},'node_modules/esbuild':{version:'0.28.2'}}};
+ const integrity='sha512-'+Buffer.from('verified-test-integrity').toString('base64');
+ const resolved=name=>'https://registry.npmjs.org/'+name+'/-/'+name+'-0.1.0.tgz';
+ const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':{name:manifest.name,version:manifest.version,dependencies:manifest.dependencies,devDependencies:manifest.devDependencies},'node_modules/three':{version:'0.187.0',resolved:resolved('three'),integrity},'node_modules/esbuild':{version:'0.28.2',resolved:resolved('esbuild'),integrity}}};
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  mkdirSync(join(dir,'node_modules','three'),{recursive:true});mkdirSync(join(dir,'node_modules','esbuild'),{recursive:true});
  writeFileSync(join(dir,'node_modules','three','package.json'),JSON.stringify({version:'0.187.0'}));writeFileSync(join(dir,'node_modules','esbuild','package.json'),JSON.stringify({version:'0.28.2'}));
@@ -102,4 +109,32 @@ test('lockfile declarations and direct package records must match pinned manifes
  assert.deepEqual(dependencyProblems(root,'client3d'),['package-lock root identity mismatch']);
  lock.name=manifest.name;lock.packages['node_modules/three'].version='0.186.0';writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  assert.deepEqual(dependencyProblems(root,'client3d'),['three: package-lock package version missing or mismatched']);
+ lock.packages['node_modules/esbuild'].integrity='';writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ assert.deepEqual(dependencyProblems(root,'client3d'),['node_modules/esbuild: package integrity missing or invalid']);
+});
+
+test('root lockfile is mandatory even for a package with no third-party dependencies',t=>{
+ const root=mkdtempSync(join(tmpdir(),'ssng-root-lock-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ writeFileSync(join(root,'package.json'),JSON.stringify({name:'root-fixture',version:'1.0.0'}));
+ assert.deepEqual(dependencyProblems(root,'.'),['package-lock.json missing or unreadable']);
+ writeFileSync(join(root,'package-lock.json'),JSON.stringify({name:'root-fixture',version:'1.0.0',lockfileVersion:3,requires:true,packages:{'':{name:'root-fixture',version:'1.0.0'}}}));
+ assert.deepEqual(dependencyProblems(root,'.'),[]);
+});
+test('every transitive lock entry must include a version, HTTPS resolution and integrity',t=>{
+ const root=mkdtempSync(join(tmpdir(),'ssng-transitive-lock-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const dir=join(root,'network');mkdirSync(dir);
+ const manifest={name:'network-fixture',version:'1.0.0',dependencies:{'socket.io':'4.8.4'}};
+ writeFileSync(join(dir,'package.json'),JSON.stringify(manifest));
+ const integrity='sha512-'+Buffer.from('verified-test-integrity').toString('base64');
+ const rootPackage={name:manifest.name,version:manifest.version,dependencies:manifest.dependencies};
+ const direct={version:'4.8.4',resolved:'https://registry.npmjs.org/socket.io/-/socket.io-4.8.4.tgz',integrity};
+ const transitive={version:'1.2.3',resolved:'https://registry.npmjs.org/transitive/-/transitive-1.2.3.tgz',integrity};
+ const lock={name:manifest.name,version:manifest.version,lockfileVersion:3,requires:true,packages:{'':rootPackage,'node_modules/socket.io':direct,'node_modules/transitive':transitive}};
+ writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ assert.deepEqual(dependencyProblems(root,'network'),['socket.io: missing']);
+ mkdirSync(join(dir,'node_modules','socket.io'),{recursive:true});writeFileSync(join(dir,'node_modules','socket.io','package.json'),JSON.stringify({version:'4.8.4'}));
+ assert.deepEqual(dependencyProblems(root,'network'),[]);
+ lock.packages['node_modules/transitive'].resolved='http://registry.npmjs.org/transitive/-/transitive-1.2.3.tgz';
+ writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ assert.deepEqual(dependencyProblems(root,'network'),['node_modules/transitive: HTTPS package resolution missing']);
 });

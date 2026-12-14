@@ -7,7 +7,8 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 const ROOT=fileURLToPath(new URL('../',import.meta.url));
 export function deliveryPlan({browser=false}={}){
  return [
-  {id:'root-check',package:'.',args:['run','check'],timeout:180000},
+  {id:'root-lock',package:'.',args:['ci','--ignore-scripts','--offline','--no-audit','--no-fund'],timeout:120000},
+  {id:'root-check',package:'.',requires:['root-lock'],args:['run','check'],timeout:180000},
   {id:'replica-readiness',package:'.',args:['run','replica:readiness'],timeout:30000},
   {id:'scene-build',package:'client3d',args:['run','build'],timeout:180000},
   {id:'hud-build',package:'client3d',args:['run','build:hud'],timeout:180000},
@@ -23,19 +24,23 @@ export function dependencyProblems(root,pkg){
  let manifest;
  try{manifest=read(join(dir,'package.json'));}catch{return ['package.json missing or unreadable'];}
  const declared={...manifest.dependencies,...manifest.devDependencies,...manifest.optionalDependencies},problems=[];
- const names=Object.keys(declared);
- if(names.length){
-  let lock;
-  try{lock=read(join(dir,'package-lock.json'));}catch{problems.push('package-lock.json missing or unreadable; dependency tree is not locked');}
-  if(lock){
-   if(![2,3].includes(lock.lockfileVersion)||!lock.packages||typeof lock.packages!=='object')problems.push('package-lock.json must use lockfileVersion 2 or 3 with package entries');
-   else{
-    const root=lock.packages['']??{},locked={...root.dependencies,...root.devDependencies,...root.optionalDependencies};
-    if(lock.name!==manifest.name||lock.version!==manifest.version)problems.push('package-lock root identity mismatch');
-    for(const [name,wanted] of Object.entries(declared)){
-     if(locked[name]!==wanted)problems.push(name+': package-lock declaration mismatch');
-     if(lock.packages['node_modules/'+name]?.version!==wanted)problems.push(name+': package-lock package version missing or mismatched');
-    }
+ let lock;
+ try{lock=read(join(dir,'package-lock.json'));}catch{problems.push('package-lock.json missing or unreadable');}
+ if(lock){
+  if(![2,3].includes(lock.lockfileVersion)||!lock.packages||typeof lock.packages!=='object')problems.push('package-lock.json must use lockfileVersion 2 or 3 with package entries');
+  else{
+   const root=lock.packages['']??{},locked={...root.dependencies,...root.devDependencies,...root.optionalDependencies};
+   if(lock.name!==manifest.name||lock.version!==manifest.version||root.name!==manifest.name||root.version!==manifest.version)problems.push('package-lock root identity mismatch');
+   for(const [name,wanted] of Object.entries(declared)){
+    if(locked[name]!==wanted)problems.push(name+': package-lock declaration mismatch');
+    if(lock.packages['node_modules/'+name]?.version!==wanted)problems.push(name+': package-lock package version missing or mismatched');
+   }
+   for(const [path,entry] of Object.entries(lock.packages)){
+    if(!path.startsWith('node_modules/')||entry?.link===true)continue;
+    if(typeof entry?.version!=='string'||!/^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(entry.version))problems.push(path+': package version missing or invalid');
+    if(typeof entry?.resolved!=='string'||!/^https:\\/\\//.test(entry.resolved))problems.push(path+': HTTPS package resolution missing');
+    const integrity=typeof entry?.integrity==='string'?entry.integrity.trim().split(/\\s+/):[];
+    if(!integrity.length||integrity.some(x=>!/^sha(?:1|256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(x)))problems.push(path+': package integrity missing or invalid');
    }
   }
  }
