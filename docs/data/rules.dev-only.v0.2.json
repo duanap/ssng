@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "rulesVersion": "0.2.0-dev-only",
+  "referenceBaseline": "2021-04-14 eight-room release; 2021-04-16 map; 2021-06-23 separate mode extension",
+  "verificationStatus": "dev-only-unverified",
+  "room": {
+    "minPlayers": 4,
+    "maxPlayers": 10,
+    "roomCodeLength": 6,
+    "reconnectGraceSec": 90,
+    "hostTransferSec": 15,
+    "allDisconnectedCleanupSec": 120,
+    "emptyLobbyCleanupSec": 600,
+    "nicknameMaxChars": 16,
+    "lateJoin": false
+  },
+  "rolesByPlayerCount": {
+    "4": {
+      "soldier": 3,
+      "impostor": 1,
+      "spy": 0
+    },
+    "5": {
+      "soldier": 4,
+      "impostor": 1,
+      "spy": 0
+    },
+    "6": {
+      "soldier": 4,
+      "impostor": 2,
+      "spy": 0
+    },
+    "7": {
+      "soldier": 5,
+      "impostor": 2,
+      "spy": 0
+    },
+    "8": {
+      "soldier": 6,
+      "impostor": 2,
+      "spy": 0
+    },
+    "9": {
+      "soldier": 7,
+      "impostor": 2,
+      "spy": 0
+    },
+    "10": {
+      "soldier": 8,
+      "impostor": 2,
+      "spy": 0
+    }
+  },
+  "spyRolesByPlayerCount": {
+    "8": {
+      "soldier": 5,
+      "impostor": 2,
+      "spy": 1
+    },
+    "9": {
+      "soldier": 6,
+      "impostor": 2,
+      "spy": 1
+    },
+    "10": {
+      "soldier": 7,
+      "impostor": 2,
+      "spy": 1
+    }
+  },
+  "mode": {
+    "allowed": [
+      "STANDARD",
+      "SPY",
+      "INSPECTION"
+    ],
+    "default": "STANDARD",
+    "revealOptions": [
+      "OPEN",
+      "HIDDEN"
+    ],
+    "defaultReveal": "OPEN",
+    "spyAndImpostorsKnowEachOther": false,
+    "impostorsCanEliminateSpy": false,
+    "rolePreferenceWeightEnabled": false
+  },
+  "clock": {
+    "introSec": 5,
+    "actionSec": 480,
+    "freezeActionClockDuringMeeting": true,
+    "deadlineFirst": true
+  },
+  "tasks": {
+    "ordinaryTypes": [
+      "MEDICINE",
+      "PASSWORD",
+      "ARCHIVE",
+      "BUG_SEARCH",
+      "LAB_RESTART",
+      "MOTOR",
+      "PIPE",
+      "WIRE"
+    ],
+    "emergencyType": "BOMB_DEFUSE",
+    "ordinaryCountPerSoldier": 3,
+    "maxSessionSec": 45,
+    "interactRangeM": 1.8,
+    "eliminatedSoldiersCanDoOrdinaryTasks": true,
+    "fakeTasksCountTowardsProgress": false,
+    "emergencyCountsTowardsProgress": false,
+    "maxTimingCompensationMs": 100
+  },
+  "abilities": {
+    "eliminate": {
+      "cooldownSec": 60,
+      "initialCooldownSec": 20,
+      "rangeM": 1.8
+    },
+    "sabotage": {
+      "sharedCooldownSec": 90,
+      "initialCooldownSec": 30,
+      "oneActiveAtATime": true
+    },
+    "bomb": {
+      "deadlineSec": 60,
+      "requiredPoints": 2,
+      "holdTargetSec": 2,
+      "blockAllMeetingCalls": true
+    },
+    "smoke": {
+      "durationSec": 12,
+      "soldierVisibilityM": 3,
+      "impostorSpeedMultiplier": 1.25,
+      "endOnMeeting": true
+    },
+    "passage": {
+      "cooldownSec": 5,
+      "minStaySec": 1,
+      "maxStaySec": 10
+    },
+    "pistol": {
+      "taskProgressThreshold": 0.5,
+      "teamUses": 1,
+      "rangeM": 8,
+      "friendlyEliminationAllowed": true
+    },
+    "inspection": {
+      "maxUsesPerValidReport": 1,
+      "expires": "OWN_SPEECH_START",
+      "reveal": "FACTION"
+    }
+  },
+  "meeting": {
+    "firstCallAfterActionSec": 55,
+    "hallCallCooldownSec": 55,
+    "hallCallsPerPlayer": 1,
+    "speechSecPerPlayer": 30,
+    "voteSec": 30,
+    "revealSec": 5,
+    "votePolicy": "UNIQUE_PLURALITY_GREATER_THAN_SKIP",
+    "allowSelfVote": false,
+    "allowVoteChange": false,
+    "missingVote": "SKIP",
+    "revealIndividualVotes": false,
+    "clearBoxesOnMeeting": true
+  },
+  "victory": {
+    "impostorWinsOnParity": false,
+    "impostorWinsOnActionTimeout": true,
+    "impostorWinsOnBombTimeout": true
+  },
+  "movement": {
+    "walkMps": 1.8,
+    "runMps": 3.8,
+    "sprintMps": 4.8,
+    "accelerationMps2": 12,
+    "decelerationMps2": 16,
+    "capsuleHeightM": 1.7,
+    "capsuleRadiusM": 0.3,
+    "playerBlocksPlayer": false,
+    "normalVisibilityM": 20,
+    "maxPitchDeg": 35,
+    "minPitchDeg": -45,
+    "cameraDistanceM": 3.2,
+    "cameraTargetHeightM": 1.45,
+    "cameraVerticalFovDeg": 55,
+    "joystickDeadZone": 0.12
+  },
+  "network": {
+    "protocol": 1,
+    "tickHz": 30,
+    "snapshotHz": 20,
+    "maxInputHz": 40,
+    "inputTimeoutMs": 250,
+    "ackTimeoutMs": 3000,
+    "maxAckRetries": 2,
+    "interpolationBufferMs": 120
+  },
+  "voice": {
+    "actionAliveVoice": "DISABLED",
+    "meetingVoice": "CURRENT_SPEAKER_ONLY",
+    "eliminatedChannelSeparate": true,
+    "textFallback": true,
+    "recording": false
+  },
+  "productionAllowed": false,
+  "usage": "Isolated engineering test fixture only. Not original game specification. No gameplay release or visual rendering authorized. See REPLICA_AUDIT.md."
+}

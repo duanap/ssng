@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "mapVersion": "2021-04-eight-room-reference-v0.2",
+  "verificationStatus": "screenshot-observed-not-measured",
+  "productionAllowed": false,
+  "geometryReady": false,
+  "renderAuthorized": false,
+  "source": {
+    "date": "2021-04-16",
+    "article": "https://www.taptap.cn/moment/132154768314336606",
+    "image": "https://img2-tc.tapimg.com/bbcode/images/d0c272ca3c2b0fa06fe3ceeed268fd85.jpg/_tap_ugc.jpg",
+    "monitorImage": "https://img2-tc.tapimg.com/bbcode/images/1a2c6309afa2f62a65950297b45ddba2.gif/_tap_ugc.gif",
+    "reviewedImageSizePx": [
+      1000,
+      563
+    ]
+  },
+  "coordinateSystem": "Approximate label/room-center anchors in the cited screenshot, x right and y down; not world coordinates, bounds, doors or collision geometry. Orientation is screenshot-relative, not geographic north.",
+  "rooms": [
+    {
+      "id": "MED",
+      "name": "医务室",
+      "approxAnchorPx": [
+        565,
+        87
+      ],
+      "placement": "upper left"
+    },
+    {
+      "id": "MONITOR",
+      "name": "监控室",
+      "approxAnchorPx": [
+        770,
+        95
+      ],
+      "placement": "upper right"
+    },
+    {
+      "id": "STORAGE",
+      "name": "储藏室",
+      "approxAnchorPx": [
+        661,
+        185
+      ],
+      "placement": "upper center below connecting corridor"
+    },
+    {
+      "id": "HALL",
+      "name": "大厅",
+      "approxAnchorPx": [
+        544,
+        264
+      ],
+      "placement": "middle left"
+    },
+    {
+      "id": "REC",
+      "name": "娱乐室",
+      "approxAnchorPx": [
+        806,
+        280
+      ],
+      "placement": "middle right"
+    },
+    {
+      "id": "LAB",
+      "name": "实验室",
+      "approxAnchorPx": [
+        714,
+        354
+      ],
+      "placement": "lower middle-right"
+    },
+    {
+      "id": "WATER",
+      "name": "供水房",
+      "approxAnchorPx": [
+        531,
+        480
+      ],
+      "placement": "lower left"
+    },
+    {
+      "id": "POWER",
+      "name": "供电室",
+      "approxAnchorPx": [
+        760,
+        468
+      ],
+      "placement": "lower right"
+    }
+  ],
+  "observedPerimeterConnections": [
+    [
+      "HALL",
+      "MED"
+    ],
+    [
+      "MED",
+      "MONITOR"
+    ],
+    [
+      "MONITOR",
+      "REC"
+    ],
+    [
+      "REC",
+      "POWER"
+    ],
+    [
+      "POWER",
+      "WATER"
+    ],
+    [
+      "WATER",
+      "HALL"
+    ]
+  ],
+  "observedCrossConnections": [
+    [
+      "HALL",
+      "REC"
+    ]
+  ],
+  "connectionNote": "Visible continuous corridor routes at map scale; not verified navigation graph, not direct doors. Interior branch entrances require video. Do not infer traversability, door count, or secret passage graph from dashed lines or color squares.",
+  "interiorBranchesPending": [
+    "STORAGE",
+    "LAB"
+  ],
+  "observedTaskLocationExamples": [
+    {
+      "task": "BUG_SEARCH",
+      "room": "REC",
+      "evidence": "Map screenshot personal fake task list; actual station coordinate not verified"
+    },
+    {
+      "task": "WIRE",
+      "room": "MONITOR",
+      "evidence": "Map screenshot personal fake task list; actual station coordinate not verified"
+    },
+    {
+      "task": "PIPE",
+      "room": "WATER",
+      "evidence": "Pipe task screenshot personal task list"
+    }
+  ],
+  "unknown": [
+    "worldScale",
+    "roomPolygons",
+    "walls",
+    "doors",
+    "collision",
+    "verticalGeometry",
+    "obstacles",
+    "taskStationCoordinates",
+    "emergencyStationCoordinates",
+    "passageEntrances",
+    "passageExitGraph",
+    "spawnPoints",
+    "meetingSeats",
+    "regionVolumes"
+  ],
+  "requiredBeforeGeometryFreeze": [
+    "same-version complete walkthrough",
+    "confirm all visible corridors and interior branches",
+    "calibrate dimensions using repeatable movement/character scale",
+    "verify doors and collision obstacles",
+    "record each task point and hidden passage",
+    "record spawn and meeting return positions"
+  ]
+}

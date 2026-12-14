@@ -1,0 +1,4 @@
+PASS: 19 Markdown docs; 25 local links; two JSON files
+PASS: eight screenshot labels and pixel anchors; observed-route references; interior uncertainty retained
+PASS: old executable map removed; geometry/render/production denied; rule fixture isolated; R01-R21 and T01-T18 present
+LIMITATION: static pack checks only. No game-client test, complete walkthrough, metric geometry, playable map, rendering, rule equivalence or real-device validation. G1-G5 remain blocked.

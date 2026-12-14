@@ -1,0 +1,66 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { Rooms, RoomError } from './rooms.mjs';
+import { releaseGate } from './rules.mjs';
+const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
+const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
+function json(res, status, body) {res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'}); res.end(JSON.stringify(body));}
+function bearer(req) {return req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];}
+async function readJson(req) {
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) throw new RoomError('JSON_REQUIRED',415);
+  if (Number(req.headers['content-length']) > 4096) { req.resume(); throw new RoomError('BODY_TOO_LARGE',413); }
+  let size=0; const chunks=[];
+  for await (const part of req) { size+=part.length; if(size<=4096) chunks.push(part); }
+  if(size>4096) throw new RoomError('BODY_TOO_LARGE',413);
+  let data; try {data=JSON.parse(Buffer.concat(chunks).toString('utf8'));} catch {throw new RoomError('INVALID_JSON');}
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new RoomError('INVALID_JSON');
+  return data;
+}
+export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now } = {}) {
+  const limits = new Map();
+  const server = createServer(async (req,res) => {
+    res.setHeader('Cache-Control','no-store'); res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','no-referrer'); res.setHeader('X-Frame-Options','DENY');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    try {
+      const path = new URL(req.url,'http://localhost').pathname;
+      if(path.startsWith('/api/')) {
+        const origin = req.headers.origin;
+        const expected = allowedOrigin ?? `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host}`;
+        if(origin && origin!==expected) throw new RoomError('ORIGIN_DENIED',403);
+        const key=req.socket.remoteAddress ?? 'unknown', window=Math.floor(now()/10000);
+        let limit=limits.get(key); if(!limit || limit.window!==window) {limit={window,count:0,creates:0}; limits.set(key,limit);}
+        if(++limit.count>300) throw new RoomError('RATE_LIMIT',429);
+        if(req.method==='GET' && path==='/api/health') return json(res,200,{ok:true,stage:'foundation',gate:releaseGate()});
+        if(req.method==='GET' && path==='/api/state') return json(res,200,rooms.state(bearer(req)));
+        if(req.method==='POST' && ['/api/create','/api/join','/api/command'].includes(path)) {
+          if(path!=='/api/command' && ++limit.creates>30) throw new RoomError('RATE_LIMIT',429);
+          const body=await readJson(req);
+          if(path==='/api/create') return json(res,201,rooms.create(body.name));
+          if(path==='/api/join') return json(res,201,rooms.join(body.code,body.name));
+          return json(res,200,rooms.command(bearer(req),body));
+        }
+        throw new RoomError('NOT_FOUND',404);
+      }
+      const asset=assets.get(path);
+      if(req.method!=='GET'||!asset) throw new RoomError('NOT_FOUND',404);
+      res.writeHead(200,{'Content-Type':asset[1]}); res.end(await readFile(resolve(publicDir,asset[0])));
+    } catch (err) {
+      if(!res.headersSent && !res.destroyed) json(res,err instanceof RoomError?err.status:500,{error:err instanceof RoomError?err.code:'INTERNAL_ERROR'});
+      else if(!res.writableEnded) res.destroy();
+    }
+  });
+  server.requestTimeout=10000; server.headersTimeout=5000; server.maxHeadersCount=40;
+  const sweep=setInterval(()=>{rooms.sweep(); const window=Math.floor(now()/10000); for(const [key,value] of limits) if(value.window<window-1) limits.delete(key);},1000);
+  sweep.unref(); server.once('close',()=>clearInterval(sweep));
+  return server;
+}
+if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const host=process.env.HOST ?? '127.0.0.1';
+  const port=Number(process.env.PORT ?? 8080);
+  if(!Number.isInteger(port)||port<1||port>65535) throw new Error('Invalid PORT');
+  if(process.env.NODE_ENV==='production') throw new Error('Replica release gate is closed');
+  createApp({allowedOrigin:process.env.ALLOWED_ORIGIN}).listen(port,host,()=>console.log('SSNG foundation listening at http://'+host+':'+port));
+}
