@@ -93,3 +93,7 @@ type PlayerView = {
 ## 0.12.0-dev：移动指令入口约束
 
 移动只能通过独立 labInput 接口（HTTP /api/lab/input 或 Socket.IO lab:input）。LAB_ACTION 中的 MOVE 在代次及事务序号校验后返回 USE_INPUT_CHANNEL (409)，不消耗事务序号，也不更改移动 ackSeq。内部 MatchSession.command 的 MOVE 保留给权威输入适配器和单元测试。保持原有30ms每玩家输入间隔。已通过实际本机 HTTP 红绿回归，不代表真实 Socket.IO 库验收。
+
+## Stage 14 lobby takeover
+
+When a new /api/stream subscription replaces one for the same authenticated token, the old reader receives a final NDJSON error with code TRANSPORT_REPLACED and ends. The browser marks the page replaced, stops automatic reconnect and polling, disables controls, suppresses queued work and ignores stale responses. Manual refresh can reopen the seat. This does not revoke the shared bearer token or undo already accepted requests; per-device authorization is not introduced by this change.

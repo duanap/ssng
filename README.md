@@ -103,3 +103,7 @@ The actual dependency-free Node HTTP service now has a reproduced-and-fixed move
 ## Stage 13: voice lifecycle fixes
 
 Voice permissions now require a fresh authenticated game snapshot. Local media is stopped on transport loss/replacement; shared router creation survives an individual seat leaving, and that seat's obsolete in-flight operations are rejected. Six added tests and restored existing voice/communication tests bring the reconstructed native subset to 78/78. Run `npm run test:voice-control` on a complete checkout. This command includes controller mocks, not actual audio transport acceptance. See docs/NATIVE_VALIDATION_STAGE13.md.
+
+## Stage 14: complete dependency-free root regression
+
+Lobby stream takeover now explicitly stops the old client's retry/poll/command queue while retaining the current seat for the new connection. Run `npm run test:lobby` for focused regressions, or `node --test` for the root suite. All 39 root test files were reconstructed and passed 190/190 under Node.js 22.16.0. Optional dependency builds and real browser/WebGL/audio acceptance are not included. An optional Python Playwright lobby smoke script is provided; the current browser environment blocked loopback navigation. See docs/NATIVE_VALIDATION_STAGE14.md.

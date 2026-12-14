@@ -13,7 +13,7 @@ export class RoomStreams {
   open(token,res){
     const state=this.#rooms.state(token),old=this.#entries.get(token);
     if(!old&&this.size>=this.capacity)throw new RoomError('STREAM_CAPACITY',503);
-    if(old){this.#remove(token,old);old.res.destroy();}
+    if(old){this.#remove(token,old);if(!old.res.destroyed&&!old.res.writableEnded)old.res.end(JSON.stringify({type:'error',code:'TRANSPORT_REPLACED'})+'\n');}
     const entry={res,version:state.version,sentAt:this.#now()};this.#entries.set(token,entry);
     res.once('close',()=>this.#remove(token,entry));
     res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','X-Accel-Buffering':'no'});res.flushHeaders();

@@ -1,18 +1,22 @@
-# SSNG engineering status: 2026-12-14 / stage 13
+# SSNG engineering status: 2026-12-14 / stage 14
 
-Development branch only. No substitute map, generated visual references, paid GitHub features, GitHub Actions, merge or deployment. Formal START and production startup remain blocked.
+Development branch only. No replacement original map, generated assets, paid GitHub features, Actions, merge or deployment. Formal START and production startup remain blocked.
 
 ## Implemented
 
-- Added fail-closed voice permission projection for the browser. Current game generation, authenticated seat, fresh snapshot (age less than 1200ms), connection, page visibility, disposal and explicit replacement are checked. Lab closes local voice on transport loss/replacement, and does not refresh media using stale permissions. Pending voice imports are cancelled by the existing attempt counter. This is a client lifecycle safeguard, not a server-side defense against a modified client retaining a token.
-- Fixed VoiceHub shared router initialization race: leaving during pending router creation previously dropped the whole room's pending router, cancelling peers' joins. Per-seat version checks now revoke that seat's pending operation before/after dispatch without cancelling other players' shared initialization. Also fences a queued JOIN after the router is ready. Existing epoch/generation checks and SFU resource cleanup remain.
-- Added six regression cases, including the native HTTP asset access boundary. Added test:voice-control script for the complete voice controller suite; two existing files (voice-sfu.test and voice-client.test) in this command were not executed in the reconstructed subset.
+- Lobby NDJSON subscription takeover now emits a final TRANSPORT_REPLACED error to the old stream before ending it. New stream keeps the existing authenticated seat, readiness and preferences.
+- Lobby client treats takeover as terminal for that page: stops reconnect/poll loops, freezes controls, hides lab entry, cancels queued commands and ignores stale results. Displays a manual refresh instruction. This is cooperative client behavior, not server-side revocation of the shared token; an already accepted request may still finish.
+- Added three red/green regressions: one actual HTTP takeover test, two tests executing the real dependency-free app module in Node VM with DOM/fetch/timer stubs. Updated existing stream regression.
+- Added optional tools/verify-lobby-browser.py covering mobile landscape viewport, create/join/ready/reload and takeover. Browser execution remains blocked by environment policy.
 
-## Actual verification
+## Verification
 
-- Native Node.js 22.16.0 baseline 59/59. Two new router race tests failed before fix and passed after it. Restored 13 existing cases (communication 5, voice hub 3, voice room 3, voice HTTP 2) and added 6 new cases. Final reconstructed subset **78/78 pass**, no failures or skips.
-- Real Node HTTP tests include authenticated voice signaling context and asset gating; actual Rooms/MatchSession/VoiceHub/VoiceSfu controller code executed with fake media router/resources. No actual microphone, DTLS, RTP, mediasoup worker, browser or real SFU media traffic was tested.
-- 42 exact source/test blobs verified against the candidate Git tree; one derived local 9-case prediction subset remains as in stage 12. Full repository test execution is not complete. Stage 12 declared 181 root + 3 optional; stage 13 adds 6 root: **187 root / 190 including optional**, not 190 passes.
-- GitHub/npm DNS resolution still unavailable in the local runtime. No third-party dependency builds. Remaining original task mechanics and measured map still unverified. No change to rules, assets or release gates.
+- Reconstructed all 39 root test files and required modules from exact Git blobs in a local Node.js 22.16.0 workspace. Replaced the previous derived nine-case prediction subset with the complete original test file. Re-ran all tests with actual Node ESM and TCP/HTTP.
+- **Complete root suite: 190 tests, 190 pass, 0 fail, 0 skipped, 0 cancelled.** Previous 78 passing + 109 additional existing cases + 3 new cases. All 83 reconstructed files match candidate Git hashes. This is full root test coverage, not a complete checkout or full npm run check.
+- Three new regressions reproduced failures before the fix and passed afterward. All pre-existing root tests are now executed, including map validation, client motion, role policies, task challenges, room/HTTP/stream, voice controller and physics adapter tests.
+- Actual Chromium 144.0.7559.96 launched with installed Python Playwright, but initial loopback navigation was denied by ERR_BLOCKED_BY_ADMINISTRATOR. No browser/phone pass claimed. GitHub/npm direct DNS remains unavailable. No optional dependencies were installed.
+- 190 root cases + 3 optional native acceptance cases = 193 declared automated cases. The optional Socket.IO (2) and Rapier WASM (1) acceptance cases remain unexecuted. Actual audio, Vue/Three.js build, WebGL, touch device and browser behavior remain unverified.
 
-See docs/NATIVE_VALIDATION_STAGE13.md for manifest and limitations.
+## Remaining
+
+The dependency-free engineering lab is covered by the complete root suite; genuine 3D map measurements, two missing original task interactions, approved assets, optional runtime builds, real browser and voice acceptance remain release blockers. See docs/NATIVE_VALIDATION_STAGE14.md.
