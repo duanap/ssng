@@ -36,7 +36,8 @@ export function dependencyProblems(root,pkg){
     if(lock.packages['node_modules/'+name]?.version!==wanted)problems.push(name+': package-lock package version missing or mismatched');
    }
    for(const [path,entry] of Object.entries(lock.packages)){
-    if(!path.startsWith('node_modules/')||entry?.link===true)continue;
+    if(!path.startsWith('node_modules/'))continue;
+    if(entry?.link===true){problems.push(path+': linked workspace package is unsupported');continue;}
     if(path.split('/').some(part=>part==='.'||part==='..'||part==='')){problems.push('package-lock contains an unsafe package path');continue;}
     if(typeof entry?.version!=='string'||!/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(entry.version))problems.push(path+': package version missing or invalid');
     if(typeof entry?.resolved!=='string'||!/^https:\/\//.test(entry.resolved))problems.push(path+': HTTPS package resolution missing');

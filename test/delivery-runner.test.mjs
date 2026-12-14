@@ -139,4 +139,7 @@ test('every transitive lock entry must include a version, HTTPS resolution and i
  lock.packages['node_modules/transitive'].resolved='http://registry.npmjs.org/transitive/-/transitive-1.2.3.tgz';
  writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
  assert.deepEqual(dependencyProblems(root,'network'),['node_modules/transitive: HTTPS package resolution missing']);
+ lock.packages['node_modules/local-link']={link:true,resolved:'file:../local-link'};
+ writeFileSync(join(dir,'package-lock.json'),JSON.stringify(lock));
+ assert.deepEqual(dependencyProblems(root,'network'),['node_modules/transitive: HTTPS package resolution missing','node_modules/local-link: linked workspace package is unsupported']);
 });
