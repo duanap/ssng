@@ -46,21 +46,32 @@ function validVerification(v,sourceIds){
 export function auditReplicaEvidence(input=REPLICA_EVIDENCE){
  const fail=code=>{throw Error(code);};
  if(!input||input.schemaVersion!==1||input.baseline!=="2021-04-eight-room"||!Array.isArray(input.sourceIds)||new Set(input.sourceIds).size!==input.sourceIds.length)fail("INVALID_REPLICA_EVIDENCE");
- const sourceIds=new Set(input.sourceIds),expectedRules=Array.from({length:21},(_,i)=>"R"+String(i+1).padStart(2,"0")),expectedGates=["G0_VERSION","G1_MAP","G2_RULES","G3_TASKS","G4_VISUAL","G5_RELEASE"];
+ const sourceIds=new Set(input.sourceIds),expectedSources=Array.from({length:15},(_,i)=>"S"+String(i+1).padStart(2,"0")),expectedRules=Array.from({length:21},(_,i)=>"R"+String(i+1).padStart(2,"0")),expectedGates=["G0_VERSION","G1_MAP","G2_RULES","G3_TASKS","G4_VISUAL","G5_RELEASE"];
+ if(JSON.stringify(input.sourceIds)!==JSON.stringify(expectedSources))fail("REPLICA_EVIDENCE_SOURCES");
  if(!Array.isArray(input.rules)||input.rules.length!==expectedRules.length||!Array.isArray(input.gates)||input.gates.length!==expectedGates.length)fail("INCOMPLETE_REPLICA_EVIDENCE");
  if(JSON.stringify(input.rules.map(r=>r.id))!==JSON.stringify(expectedRules)||JSON.stringify(input.gates.map(g=>g.id))!==JSON.stringify(expectedGates))fail("REPLICA_EVIDENCE_IDS");
  for(const r of input.rules){
   if(!statuses.has(r.status)||typeof r.blocking!=="boolean"||typeof r.note!=="string"||!r.note.trim()||!Array.isArray(r.sourceRefs)||!r.sourceRefs.length||new Set(r.sourceRefs).size!==r.sourceRefs.length||!r.sourceRefs.every(id=>sourceIds.has(id)))fail("INVALID_RULE_EVIDENCE");
+  const critical=Number(r.id.slice(1))<=19;
+  if(critical&&(!["VERIFIED","PARTIAL","OPEN"].includes(r.status)||r.blocking!==(r.status!=="VERIFIED")))fail("INVALID_RULE_BLOCKING_STATE");
+  if(r.id==="R20"&&(r.status!=="ENGINEERING_ONLY"||r.blocking))fail("INVALID_ENGINEERING_SCOPE");
+  if(r.id==="R21"&&(r.status!=="SCOPE_SELECTED"||r.blocking))fail("INVALID_SELECTED_SCOPE");
   if(r.status==="VERIFIED"&&!validVerification(r.verification,sourceIds))fail("RULE_VERIFICATION_RECORD_REQUIRED");
   if(r.status!=="VERIFIED"&&r.verification!==undefined)fail("UNEXPECTED_RULE_VERIFICATION_RECORD");
  }
  for(const g of input.gates){
   if(!["SCOPED","BLOCKED","PASSED"].includes(g.status)||typeof g.blocking!=="boolean"||typeof g.note!=="string"||!g.note.trim())fail("INVALID_GATE_EVIDENCE");
+  if(g.id==="G0_VERSION"&&(g.status!=="SCOPED"||g.blocking))fail("INVALID_VERSION_SCOPE_GATE");
+  if(g.id!=="G0_VERSION"&&g.blocking!==(g.status==="BLOCKED"))fail("INVALID_GATE_BLOCKING_STATE");
   if(g.status==="PASSED"&&!validVerification(g.verification,sourceIds))fail("GATE_VERIFICATION_RECORD_REQUIRED");
   if(g.status!=="PASSED"&&g.verification!==undefined)fail("UNEXPECTED_GATE_VERIFICATION_RECORD");
  }
- const ruleBlockers=input.rules.filter(r=>r.blocking&&r.status!=="VERIFIED").map(r=>r.id);
- const gateBlockers=input.gates.filter(g=>g.blocking&&g.status!=="PASSED").map(g=>g.id);
+ const ruleBlockers=input.rules.filter(r=>r.blocking).map(r=>r.id);
+ const gateBlockers=input.gates.filter(g=>g.blocking).map(g=>g.id);
  const blockers=[...gateBlockers,...ruleBlockers];
- return {kind:"REPLICA_EVIDENCE_AUDIT",baseline:input.baseline,sourceCount:sourceIds.size,rules:{total:input.rules.length,verified:input.rules.filter(r=>r.status==="VERIFIED").length,open:input.rules.filter(r=>r.status!=="VERIFIED").length},gates:{total:input.gates.length,passed:input.gates.filter(g=>g.status==="PASSED").length},blockers,releaseAllowed:blockers.length===0,productionAllowed:false};
+ const verified=input.rules.filter(r=>r.status==="VERIFIED").length;
+ const partial=input.rules.filter(r=>r.status==="PARTIAL").length;
+ const open=input.rules.filter(r=>r.status==="OPEN").length;
+ const nonBlocking=input.rules.filter(r=>!r.blocking).length;
+ return {kind:"REPLICA_EVIDENCE_AUDIT",baseline:input.baseline,sourceCount:sourceIds.size,rules:{total:input.rules.length,verified,partial,open,unverified:input.rules.length-verified,nonBlocking,blocking:ruleBlockers.length},gates:{total:input.gates.length,passed:input.gates.filter(g=>g.status==="PASSED").length},blockers,releaseAllowed:blockers.length===0,productionAllowed:false};
 }

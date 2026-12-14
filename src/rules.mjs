@@ -1,12 +1,14 @@
 // Historical evidence primitives, not a complete game or production ruleset.
 import {REPLICA_EVIDENCE} from './replica-evidence.mjs';
-const gateBlockers=REPLICA_EVIDENCE.gates.filter(g=>g.blocking&&g.status!=='PASSED').map(g=>g.id);
+const gateBlockers=REPLICA_EVIDENCE.gates.filter(g=>g.blocking).map(g=>g.id);
+const ruleBlockers=REPLICA_EVIDENCE.rules.filter(r=>r.blocking).map(r=>r.id);
+const releaseBlockers=Object.freeze([...gateBlockers,...ruleBlockers]);
 export const EVIDENCE = Object.freeze({
   baseline: '2021-04-eight-room', maxPlayers: 10,
   actionMs: 480_000, eliminateCooldownMs: 60_000,
   sabotageCooldownMs: 90_000, bombDeadlineMs: 60_000, bombPoints: 2,
   productionAllowed: false, geometryReady: false,
-  blockers: Object.freeze(gateBlockers)
+  blockers: releaseBlockers
 });
 export function releaseGate() {
   return { allowed: false, blockers: [...EVIDENCE.blockers], baseline: EVIDENCE.baseline };
