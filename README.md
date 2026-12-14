@@ -15,8 +15,12 @@ npm start
 
 ### 开发范围与技术决策
 
-`src/rooms.mjs` 房间服务、`src/server.mjs` 仅供基础验证的 HTTP JSON 适配器（1 秒状态轮询）、`src/rules.mjs` 历史证据支持的规则原语、`src/movement.mjs` 不依赖地图的移动原语、`public/` 手机优先的功能性测试页、`test/` Node 自动化测试。
+`src/rooms.mjs` 房间服务、`src/server.mjs` 仅供基础验证的 HTTP JSON / NDJSON 适配器、`src/rules.mjs` 历史证据支持的规则原语、`src/movement.mjs` 不依赖地图的移动原语、`public/` 手机优先的功能性测试页、`test/` Node 自动化测试。
 
-HTTP 轮询不是最终实时游戏传输；原规划的 Vue/TypeScript/Three.js/Rapier/Socket.IO 和 WebRTC 待依赖可用及规格门禁通过后接入。房间偏好仅存储，不用于未核验的身份概率。未确认投票、技能射程、任务位置、地图几何或胜负优先级不设正式默认。当前不包含 3D 场景、真实语音、正式对局或真机验证。
+NDJSON 房间推送与 HTTP 回退轮询不是最终实时游戏传输；原规划的 Vue/TypeScript/Three.js/Rapier/Socket.IO 和 WebRTC 待依赖可用及规格门禁通过后接入。房间偏好仅存储，不用于未核验的身份概率。未确认投票、技能射程、任务位置、地图几何或胜负优先级不设正式默认。当前不包含 3D 场景、真实语音、正式对局或真机验证。
 
 证据与门禁见 `docs/REPLICA_AUDIT.md`、`docs/RULE_VERIFICATION.md`、`docs/MAP_DESIGN.md`。2021-04 八房间基线与 2021-06 更新分离。后续阶段继续关闭地图/玩法/任务复核项，再接入正式场景及协议。未经批准不合并、不部署。
+
+## Stage 2 engineering update
+
+The lobby now streams authenticated state revisions and falls back to polling. Isolated `meeting`, `tasks`, `round` and `map-reference` modules are exercised by Node tests, but are not connected to public gameplay. See [STATUS.md](STATUS.md) and [baseline research](docs/research/2021-baseline.md).

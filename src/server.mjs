@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { Rooms, RoomError } from './rooms.mjs';
 import { releaseGate } from './rules.mjs';
-const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
+import { RoomStreams } from './room-stream.mjs';
+const assets = new Map([['/', ['index.html','text/html; charset=utf-8']], ['/app.js',['app.js','text/javascript; charset=utf-8']], ['/stream.js',['stream.js','text/javascript; charset=utf-8']], ['/style.css',['style.css','text/css; charset=utf-8']]]);
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 function json(res, status, body) {res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'}); res.end(JSON.stringify(body));}
 function bearer(req) {return req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];}
@@ -19,7 +20,7 @@ async function readJson(req) {
   return data;
 }
 export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now } = {}) {
-  const limits = new Map();
+  const limits = new Map(), streams=new RoomStreams(rooms,{now});
   const server = createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store'); res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer'); res.setHeader('X-Frame-Options','DENY');
@@ -35,12 +36,12 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now }
         if(++limit.count>300) throw new RoomError('RATE_LIMIT',429);
         if(req.method==='GET' && path==='/api/health') return json(res,200,{ok:true,stage:'foundation',gate:releaseGate()});
         if(req.method==='GET' && path==='/api/state') return json(res,200,rooms.state(bearer(req)));
+        if(req.method==='GET' && path==='/api/stream') return streams.open(bearer(req),res);
         if(req.method==='POST' && ['/api/create','/api/join','/api/command'].includes(path)) {
           if(path!=='/api/command' && ++limit.creates>30) throw new RoomError('RATE_LIMIT',429);
           const body=await readJson(req);
-          if(path==='/api/create') return json(res,201,rooms.create(body.name));
-          if(path==='/api/join') return json(res,201,rooms.join(body.code,body.name));
-          return json(res,200,rooms.command(bearer(req),body));
+          const result=path==='/api/create'?rooms.create(body.name):path==='/api/join'?rooms.join(body.code,body.name):rooms.command(bearer(req),body);
+          json(res,path==='/api/command'?200:201,result);streams.refresh();return;
         }
         throw new RoomError('NOT_FOUND',404);
       }
@@ -53,8 +54,9 @@ export function createApp({ rooms = new Rooms(), allowedOrigin, now = Date.now }
     }
   });
   server.requestTimeout=10000; server.headersTimeout=5000; server.maxHeadersCount=40;
-  const sweep=setInterval(()=>{rooms.sweep(); const window=Math.floor(now()/10000); for(const [key,value] of limits) if(value.window<window-1) limits.delete(key);},1000);
-  sweep.unref(); server.once('close',()=>clearInterval(sweep));
+  const sweep=setInterval(()=>{rooms.sweep();streams.refresh();const window=Math.floor(now()/10000); for(const [key,value] of limits) if(value.window<window-1) limits.delete(key);},1000);
+  sweep.unref();const close=server.close.bind(server);server.close=(callback)=>{streams.closeAll();return close(callback);};
+  server.once('close',()=>clearInterval(sweep));
   return server;
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
