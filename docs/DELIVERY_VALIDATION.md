@@ -91,3 +91,8 @@ Workspace/link package entries are rejected rather than silently skipped; option
 ## Stage 41：纯几何边界回归
 
 `test/spatial.test.mjs` 增加墙体数量/外边界约束和描述符隔离测试；`test/prediction.test.mjs` 增加 movementDelta 有限输入溢出测试。无需 Rapier/WASM、Three.js 或原版地图即可执行。
+
+
+## Stage 42：规则与门禁证据台账
+
+`npm run replica:readiness` 在地图覆盖报告后追加 R01–R21/G0–G5 证据台账。该工具校验条目完整、来源引用有效；没有带 SHA-256 的审核证据和测试引用时，不允许规则变为 VERIFIED，也不允许门禁变为 PASSED。台账结构健康与游戏可发布是两个不同结果。

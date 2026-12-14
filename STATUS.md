@@ -238,3 +238,11 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Shared flat collision geometry now rejects more than 2048 walls and walls extending outside declared bounds, matching the existing candidate schema cap. It continues copying walls and returning isolated descriptors.
 - Shared movementDelta checks computed output coordinates, rejecting finite input values whose multiplication/rotation overflows to NaN/Infinity.
 - Added two pure Node tests (spatial bounds/copy isolation; movement overflow). These are generic adapter hardening only; no original geometry was inferred or changed. Not executed in full native suite in this constrained checkout.
+
+
+# SSNG engineering status: 2026-12-14 / stage 42 (machine-readable replica evidence)
+
+- Added `src/replica-evidence.mjs` as the structured R01–R21/G0–G5 ledger and `tools/verify-replica-evidence.mjs` CLI. Root `replica:readiness` now runs both map/task inventory and evidence ledger.
+- Runtime `releaseGate()` derives G1–G5 blockers from the same ledger, avoiding a separate hard-coded gate list. G0 is scoped to the selected 2021-04 baseline; R20 is engineering-only and R21 is selected-scope, neither is misreported as original gameplay verification.
+- R rules can only be marked VERIFIED with reviewer, observation time, SHA-256 evidence artifact, source refs and test refs. Gates can only be PASSED with equivalent verification. Added five tests for ledger completeness, duplicate IDs, evidence-required transitions, source integrity and non-blocking scope rows.
+- This is an evidence bookkeeping tool, not new historical evidence. Current R01–R19 and G1–G5 remain blocked; no original game rule, map coordinate, or asset was invented.
