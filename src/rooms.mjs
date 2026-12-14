@@ -175,7 +175,8 @@ export class Rooms {
       requireThat(room.players.size>=2&&[...room.players.values()].every(p=>p.ready&&p.connected),'LAB_NOT_READY',409);
       const roster=[...room.players.values()].map(p=>({id:p.id,preference:p.preference}));
       const suite=command.suite??'QUICK';
-      requireThat(['QUICK','FULL'].includes(suite),'INVALID_LAB_SUITE');
+      requireThat(['QUICK','FULL','EXTENDED'].includes(suite),'INVALID_LAB_SUITE');
+      requireThat(suite!=='EXTENDED'||roster.length>=3,'LAB_EXTENDED_MIN_PLAYERS',409);
       const match=this.#labFactory(roster,this.#now(),{suite});
       requireThat(match&&['view','tick','command'].every(k=>typeof match[k]==='function'),'INVALID_LAB_MATCH',500);
       room.match=match;room.suite=suite;room.generation++;room.receipts.clear();room.version++;

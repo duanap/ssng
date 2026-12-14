@@ -1,11 +1,13 @@
 import {StreamParser} from './stream.js';
 import {SnapshotBuffer,InputState,joystickVector} from './lab-client.js';
 import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
+import {auxiliaryControls,monitorSnapshot,monitorVisible} from './aux-controls.js';
 const $=id=>document.getElementById(id);
 const token=sessionStorage.getItem('ssng-session');
 const snapshots=new SnapshotBuffer(),input=new InputState();
 let lobby=null,stream=null,streamGeneration=0,lastFrameAt=0,commandBusy=false,lobbyBusy=false,pollBusy=false,selectedWire=-1,taskKey='',movePointer=null,lookPointer=null,moveOrigin=null,lookX=0,disposed=false,connected=false;
 const keys=new Set(),renderKeys=new Map();
+let monitorRecord=null;
 let voiceClient=null,voiceBusy=false,voiceAttempt=0,voiceClosing=null;
 const roleName={SOLDIER:'特种兵',IMPOSTOR:'内鬼',SPY:'双面间谍'};
 const phaseName={ACTION:'行动',MEETING:'会议',ENDED:'已结束'};
@@ -37,7 +39,7 @@ async function api(path,body,{signal,timeout=3500}={}){
 }
 function halt(){keys.clear();movePointer=null;lookPointer=null;moveOrigin=null;input.stop();$('move-value').textContent='0 / 0';}
 function closeStream(){const c=stream;stream=null;connected=false;c?.abort();}
-function resetState(){void stopVoice();closeStream();snapshots.reset();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
+function resetState(){monitorRecord=null;void stopVoice();closeStream();snapshots.reset();selectedWire=-1;taskKey='';lastFrameAt=0;halt();}
 function accept(frame){
   if(lobby?.lab&&frame.generation<lobby.lab.generation)return false;
   const old=snapshots.latest,changed=snapshots.push(frame,performance.now());
@@ -45,7 +47,8 @@ function accept(frame){
   lastFrameAt=performance.now();input.sync(frame);
   const current=frame.state.round;
   if(old&&(old.generation!==frame.generation||old.state.round.phase!==current.phase||old.state.round.self.alive!==current.self.alive))halt();
-  if(current.phase!=='ACTION'||!current.self.alive||current.activeTask||current.activeDefuse)halt();
+  if(current.phase!=='ACTION'||!current.self.alive||current.activeTask||current.activeDefuse||frame.state.passage?.inside)halt();
+  if(!monitorVisible(frame,monitorRecord))monitorRecord=null;
   connected=true;status('已连接');render();return true;
 }
 async function fetchLobby(){
@@ -109,11 +112,13 @@ async function action(message){
     let result;
     try{result=await api('lab/command',envelope);}catch(e){if(e.status)throw e;result=await api('lab/command',envelope);}
     if(disposed||lobby?.lab?.generation!==envelope.generation)return;
-    accept(result);notice();
+    accept(result);
+    if(message.type==='MONITOR'){const record=monitorSnapshot(result,result.ack);monitorRecord=monitorVisible(snapshots.latest,record)?record:null;}
+    notice();
   }catch(e){notice(e.message);await pollState();}
   finally{commandBusy=false;render();}
 }
-function movable(){const f=snapshots.latest,r=f?.state.round;return !disposed&&!document.hidden&&connected&&performance.now()-lastFrameAt<1000&&r?.phase==='ACTION'&&r.self.alive&&!r.activeTask&&!r.activeDefuse;}
+function movable(){const f=snapshots.latest,r=f?.state.round;return !disposed&&!document.hidden&&connected&&performance.now()-lastFrameAt<1000&&r?.phase==='ACTION'&&r.self.alive&&!r.activeTask&&!r.activeDefuse&&!f.state.passage?.inside;}
 function setMove(x,z){if(!movable())return;input.move(x,z);$('move-value').textContent=x.toFixed(2)+' / '+z.toFixed(2);}
 function keyMove(){const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));setMove(x,z);}
 const movementKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e']);
@@ -277,25 +282,57 @@ function render(){
   $('room-title').textContent=lobby?'房间 '+lobby.code:'未连接房间';
   $('room-detail').textContent=lobby?lobby.players.map(p=>p.name+' '+(p.ready?'已准备':'未准备')+(p.connected?'':' · 离线')).join(' / '):'请先创建或加入房间';
   $('start').disabled=commandBusy||!lobby||lobby.lab.active||lobby.host!==lobby.self.id||lobby.players.length<2||!lobby.players.every(p=>p.ready&&p.connected);
+  if($('lab-suite').value==='EXTENDED'&&lobby?.players.length<3)$('start').disabled=true;
   $('lab-suite').disabled=commandBusy||!lobby||lobby.host!==lobby.self.id||!!lobby.lab.active;
   syncVoice();if(!active)return;
-  const {round:r,spatial,nearby,navigation,communication:c,bodies}=f.state,actionPhase=r.phase==='ACTION'&&r.self.alive;
+  const {round:r,spatial,nearby,navigation,communication:c,bodies}=f.state,a=auxiliaryControls(f),actionPhase=r.phase==='ACTION'&&r.self.alive&&!a.inside;
   const sample=snapshots.sample(performance.now());
-  $('identity').textContent=(roleName[r.self.role]??r.self.role)+(r.self.alive?' · 存活':' · 已淘汰');
-  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+(f.suite==='FULL'?'全任务':'快速');$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
+  $('identity').textContent=(roleName[r.self.role]??r.self.role)+(r.self.promoted?' · 已晋升':'')+(r.self.alive?' · 存活':' · 已淘汰');
+  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+({FULL:'全任务',EXTENDED:'扩展技能',QUICK:'快速'}[f.suite]??'快速');$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
   $('reset').hidden=lobby.host!==lobby.self.id;$('reset').disabled=commandBusy;
   $('action').hidden=!actionPhase;$('position').textContent='本人坐标 X/Z：'+point(spatial.self.position);
   $('look-value').textContent=Math.round(spatial.self.yaw*180/Math.PI)+'°';
   const other=sample?.others??[];
-  keyed('visible',JSON.stringify([other.map(p=>p.id),actionPhase,r.self.role,r.self.promoted]),()=>other.length?other.map(p=>{const row=line('',actionPhase&&(r.self.role==='IMPOSTOR'||r.self.promoted)?btn('淘汰',()=>void action({type:'ELIMINATE',target:p.id}),false,'secondary'):null);row.dataset.player=p.id;return row;}):[paragraph('无可见玩家')]);
+  const canEliminate=actionPhase&&!r.activeTask&&!r.activeDefuse&&(r.self.role==='IMPOSTOR'||r.self.promoted)&&spatial.at>=r.self.readyAt;
+  keyed('visible',JSON.stringify([other.map(p=>p.id),canEliminate,a.fire,commandBusy]),()=>other.length?other.map(p=>{
+    const actions=document.createElement('div');actions.className='row';
+    if(canEliminate)actions.append(btn('淘汰',()=>void action({type:'ELIMINATE',target:p.id}),commandBusy,'secondary'));
+    if(a.fire.includes(p.id))actions.append(btn('使用手枪',()=>void action({type:'FIRE_PISTOL',target:p.id}),commandBusy,'secondary'));
+    const row=line('',actions.children.length?actions:null);row.dataset.player=p.id;return row;
+  }):[paragraph('无可见玩家')]);
   for(const row of $('visible').children){const p=other.find(x=>x.id===row.dataset.player);if(p)row.firstElementChild.textContent=name(p.id)+' · '+point(p.position);}
-  keyed('bodies',JSON.stringify(bodies.map(p=>[p.id,point(p.position),name(p.id)])),()=>bodies.length?bodies.map(p=>line(name(p.id)+' · '+point(p.position),btn('报告',()=>void action({type:'MEET',kind:'REPORT',bodyId:p.id})))):[paragraph('无可见盒子')]);
+  keyed('bodies',JSON.stringify([bodies.map(p=>[p.id,point(p.position),name(p.id)]),a.discover,actionPhase,commandBusy]),()=>bodies.length?bodies.map(p=>{
+    const actions=document.createElement('div');actions.className='row';
+    if(a.discover.includes(p.id))actions.append(btn('查证资格',()=>void action({type:'DISCOVER_BODY',bodyId:p.id}),commandBusy,'secondary'));
+    actions.append(btn('报告',()=>void action({type:'MEET',kind:'REPORT',bodyId:p.id}),!actionPhase||commandBusy));
+    return line(name(p.id)+' · '+point(p.position),actions);
+  }):[paragraph('无可见盒子')]);
   const skillKey=JSON.stringify([actionPhase,nearby?.hall,r.self.role,r.self.promoted,r.sabotage?.bomb?.pending,r.sabotage?.cooldownMs===0,r.sabotage?.smokeMs>0]);
   keyed('skills',skillKey,()=>{const nodes=[];if(actionPhase){if(nearby?.hall)nodes.push(btn('紧急会议',()=>void action({type:'MEET',kind:'HALL'})));if(r.self.role==='IMPOSTOR'||r.self.promoted){nodes.push(btn('炸弹',()=>void action({type:'SABOTAGE',kind:'BOMB'}),r.sabotage?.cooldownMs!==0),btn('烟雾',()=>void action({type:'SABOTAGE',kind:'SMOKE'}),r.sabotage?.cooldownMs!==0));}}return nodes;});
   keyed('objectives',JSON.stringify(navigation),()=>navigation?[paragraph('会议点 '+point(navigation.hall)),...navigation.tasks.map(t=>paragraph(taskName(r.tasks.find(x=>x.id===t.id)?.type)+' · '+point(t.position))),...navigation.bombs.map(b=>paragraph('紧急点 '+b.id+' · '+point(b.position)))]:[]);
   keyed('tasks',JSON.stringify([r.tasks,nearby?.tasks,r.activeTask?.sessionId,r.activeDefuse?.sessionId,actionPhase]),()=>r.tasks.length?r.tasks.map(t=>line(taskName(t.type)+(t.completed?' · 完成':''),!t.completed?btn('执行',()=>{halt();void action({type:'BEGIN_TASK',taskId:t.id});},!actionPhase||!nearby?.tasks.includes(t.id)||!!r.activeTask||!!r.activeDefuse):null)):[paragraph('无个人任务')]);
   keyed('bombs',JSON.stringify([r.sabotage?.bomb?.pending,nearby?.bombs,r.activeTask?.sessionId,r.activeDefuse?.sessionId,r.self.role,actionPhase]),()=>(r.sabotage?.bomb?.pending??[]).map(id=>line('紧急点 '+id,r.self.role==='SOLDIER'?btn('解除',()=>{halt();void action({type:'BEGIN_DEFUSE',point:id});},!actionPhase||!nearby?.bombs.includes(id)||!!r.activeTask||!!r.activeDefuse):null)));
   if(r.sabotage?.bomb)$('progress').textContent+=' · 紧急 '+sec(r.sabotage.bomb.remainingMs)+' 秒';
+  $('passage-panel').hidden=r.phase!=='ACTION'||(!a.inside&&!f.state.passage);
+  const passage=f.state.passage;
+  $('passage-status').textContent=a.inside?'通道内 · '+sec(passage.expiresAt-spatial.at)+' 秒后返回入口':passage?.cooldownMs>0?'冷却 '+sec(passage.cooldownMs)+' 秒':'靠近入口后可进入';
+  keyed('passage-actions',JSON.stringify([a.entry,a.exit,commandBusy]),()=>[
+    ...a.entry.map(node=>btn('进入 '+node,()=>{halt();void action({type:'ENTER_PASSAGE',node});},commandBusy)),
+    ...a.exit.map(node=>btn('前往 '+node,()=>void action({type:'EXIT_PASSAGE',node}),commandBusy))
+  ]);
+  $('aux-panel').hidden=f.suite!=='EXTENDED'||!r.self.alive||r.phase==='ENDED';
+  keyed('aux-actions',JSON.stringify([a.monitor,a.pickup,a.inspect,r.pistol?.held,r.inspection?.credits,commandBusy]),()=>{
+    const nodes=[];
+    if(a.monitor)nodes.push(btn('查看监控人数',()=>void action({type:'MONITOR'}),commandBusy));
+    if(a.pickup)nodes.push(btn('领取手枪（测试）',()=>void action({type:'PICKUP_PISTOL'}),commandBusy));
+    if(r.pistol?.held)nodes.push(paragraph('已领取一次性道具，请选择可见目标。'));
+    if(r.inspection?.credits>0)nodes.push(paragraph('剩余查证 '+r.inspection.credits+' 次'));
+    nodes.push(...a.inspect.map(id=>btn('查证 '+name(id),()=>void action({type:'INSPECT',target:id}),commandBusy)));
+    return nodes;
+  });
+  if(!connected||document.hidden||!monitorVisible(f,monitorRecord))monitorRecord=null;
+  keyed('monitor-result',JSON.stringify(monitorRecord),()=>monitorRecord?[paragraph('监控快照（仅区域人数）'),...monitorRecord.counts.map(p=>line(p.id,String(p.count)))]:[]);
+  keyed('inspection-result',JSON.stringify(r.inspection?.results??[]),()=>(r.inspection?.results??[]).map(p=>paragraph('私人查证：'+name(p.id)+' · '+(roleName[p.result]??p.result))));
   renderTask(r);
   $('meeting').hidden=r.phase!=='MEETING';const m=r.meeting;
   $('meeting-status').textContent=m?(m.phase==='SPEECH'?'发言：'+name(m.speaker):'投票')+' · '+sec(m.deadline-spatial.at)+' 秒':'已淘汰，不参加活人会议';
@@ -308,6 +345,7 @@ function render(){
 }
 $('voice-toggle').addEventListener('click',()=>void toggleVoice());
 $('voice-mic').addEventListener('click',()=>void startVoiceMic());
+$('lab-suite').addEventListener('change',render);
 $('start').addEventListener('click',()=>void control('LAB_START'));
 $('reset').addEventListener('click',()=>void control('LAB_RESET'));
 $('refresh').addEventListener('click',()=>void fetchLobby());
@@ -318,8 +356,8 @@ setInterval(()=>{if(!document.hidden){void fetchLobby();if(!stream)void pollStat
 setInterval(()=>void pump(),67);
 setInterval(()=>{if(!document.hidden){if(performance.now()-lastFrameAt>1200&&snapshots.latest){connected=false;halt();status('正在重连');}render();}},100);
 setInterval(()=>{const r=snapshots.latest?.state.round;if(!document.hidden&&connected&&!commandBusy&&r?.phase==='ACTION'&&r.activeDefuse&&Number.isFinite(r.activeDefuse.challenge.value))taskStep('defuse',r.activeDefuse,{type:'UPDATE'});},250);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){halt();closeStream();void stopVoice();}else void fetchLobby();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){monitorRecord=null;halt();closeStream();void stopVoice();render();}else void fetchLobby();});
 window.addEventListener('blur',()=>{halt();void pump();});
-window.addEventListener('pagehide',()=>{disposed=true;halt();closeStream();void stopVoice();});
+window.addEventListener('pagehide',()=>{disposed=true;monitorRecord=null;halt();closeStream();void stopVoice();});
 window.addEventListener('pageshow',()=>{disposed=false;void fetchLobby();});
 render();if(token)void fetchLobby();else notice('请返回房间创建或加入后再测试');

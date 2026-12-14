@@ -9,11 +9,11 @@ function shuffled(values,random){
 }
 
 export function createLabTaskSuite({suite="QUICK",random=randomInt}={}){
- need(["QUICK","FULL"].includes(suite)&&typeof random==="function","INVALID_LAB_SUITE");
+ need(["QUICK","FULL","EXTENDED"].includes(suite)&&typeof random==="function","INVALID_LAB_SUITE");
  // QUICK preserves existing fixture IDs and wire layout for the smoke/regression suite.
  const definitions=new Map([["WIRE",wireDefinition({makeChallenge:()=>({left:["red","green","blue"],right:suite==="QUICK"?["blue","green","red"]:shuffled(["red","green","blue"],random)}),allowDisconnect:true,minGapMs:50})]]);
  const types=["WIRE"];
- if(suite==="FULL"){
+ if(suite!=="QUICK"){
   types.push("PASSWORD","PIPE","BUG_SEARCH","MOTOR");
   definitions.set("PASSWORD",passwordDefinition({makeChallenge:()=>{const digits=shuffled(["0","1","2","3","4","5","6","7","8","9"],random).slice(0,3),answer=shuffled(digits,random);return {digits,answer,clues:answer.map((d,i)=>"第 "+(i+1)+" 位："+d)};},submitMode:"CONFIRM",minGapMs:50}));
   // Three-by-three engineering puzzle. The shape and ports are not historical measurements.
@@ -30,6 +30,9 @@ export function fixtureTasks(players,suite,types){
  for(const [i,p] of soldiers.entries())for(const type of types){
   const id="fixture-task-"+i+(suite==="QUICK"?"":"-"+type.toLowerCase());
   tasks.push({id,owner:p.id,type,counted:true});stations.set(id,{...p.position});
+ }
+ if(suite==="EXTENDED")for(const p of players.filter(p=>p.role==="SPY")){
+  const id="fixture-spy-wire";tasks.push({id,owner:p.id,type:"WIRE",counted:false});stations.set(id,{...p.position});
  }
  return {tasks,stations};
 }

@@ -131,6 +131,15 @@ export class Round {
   sabotage(actor,kind,now){this.tick(now);const a=this.#actor(actor);ensure(this.#phase==="ACTION"&&a.alive&&this.#active(a)&&this.#skills,"SABOTAGE_FORBIDDEN");this.#skills.start(a,kind,now);}
   beginDefuse(actor,point,now){this.tick(now);ensure(this.#phase==="ACTION"&&this.#skills&&!this.#book.active(actor,now),"DEFUSE_FORBIDDEN");return this.#skills.begin(actor,point,now);}
   stepDefuse(actor,session,seq,action,now){this.tick(now);ensure(this.#phase==="ACTION"&&this.#skills,"DEFUSE_FORBIDDEN");return this.#skills.step(actor,session,seq,action,now);}
+  inspectionOptions(actor){
+    const x=this.#inspection,a=this.#actor(actor);
+    if(!x||!a.alive||this.#phase==='ENDED')return null;
+    const granted=x.granted.get(actor);
+    const discover=this.#phase==='ACTION'&&x.policy.grantOn==='DISCOVER'?[...this.#bodies].filter(id=>!granted?.has(id)&&x.policy.canGrant(a,id,this.#now)===true):[];
+    const meeting=this.#meeting?this.#meeting.view(actor):null;
+    const targets=(x.credits.get(actor)??0)>0?this.#living().filter(b=>b.id!==actor&&x.policy.canInspect(a,{id:b.id,alive:b.alive},{phase:this.#phase,meeting},this.#now)===true).map(b=>b.id):[];
+    return {discover,targets};
+  }
   view(actor){
     const p=this.#actor(actor),active=this.#active(p);
     return {phase:this.#phase,remaining:this.#remaining,progress:this.#book.progress(),self:{id:p.id,role:p.role,alive:p.alive,...(p.role==="SPY"?{promoted:p.promoted}:{}),...(active?{readyAt:p.readyAt}:{})},tasks:this.#book.list(actor),activeTask:this.#phase==='ACTION'?this.#book.active(actor,this.#now):null,activeDefuse:this.#phase==='ACTION'?(this.#skills?.active(actor,this.#now)??null):null,meeting:this.#meeting&&p.alive?this.#meeting.view(actor):null,lastExile:this.#lastExile&&{...this.#lastExile},outcome:this.#outcome&&{...this.#outcome},...(this.#skills?{sabotage:this.#skills.view(active&&p.alive)}:{}),...(this.#pistol&&p.role==='SOLDIER'?{pistol:{available:this.#pistol.unlocked&&!this.#pistol.spent&&!this.#pistol.holder,held:this.#pistol.holder===actor,spent:this.#pistol.spent}}:{}),...(this.#inspection?{inspection:{credits:this.#inspection.credits.get(actor)??0,results:(this.#inspection.results.get(actor)??[]).map(x=>({...x}))}}:{})};

@@ -54,3 +54,7 @@ Open the lobby at http://127.0.0.1:8080 in independent tabs, enter the lab, star
 ## Stage 7: full task interaction lab
 
 `npm run lab` still defaults to the QUICK profile for backward-compatible wire smoke tests. The host can choose FULL in /lab to assign all five implemented ordinary task kinds to each soldier and use the existing separate emergency interaction. Wire connection/disconnection, password digits/confirmation, three-by-three pipe rotation, object search, three timed motor rings, and emergency meter all have interactive test controls. The server continues to decide task completion; stale UI session/sequence actions are dropped. FULL locations, distributions, challenge timing and puzzle content are engineering fixtures, not the original layout or rules. The three unverified task interactions remain pending. See docs/ENGINEERING_LAB.md.
+
+## Stage 8: extended skill lab
+
+The host may select EXTENDED (3–10 seats) in /lab. It exercises one spy, promotion after ordinary impostors are exiled or eliminated, a private uncounted spy task, passage entry/exit, anonymous region counts, private inspection, and the single-use virtual game item. QUICK/FULL remain unchanged. All additional fixture policies, thresholds, locations and role counts are explicitly synthetic engineering controls. No original map, scene or new historical claim is supplied. See docs/ENGINEERING_LAB.md.

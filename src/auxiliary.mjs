@@ -7,6 +7,10 @@ export class Passages {
     this.#nodes=new Map([...nodes].map(([id,p])=>[id,{x:p.x,z:p.z}]));this.#links=new Map([...links].map(([id,to])=>[id,[...to]]));this.#min=minMs;this.#max=maxMs;this.#cooldown=cooldownMs;this.range=range;
   }
   inside(id){return this.#active.has(id);}
+  nearby(id,now,near){
+    if(this.inside(id)||now<(this.#cooldowns.get(id)??-Infinity))return [];
+    return [...this.#nodes].filter(([,p])=>near({...p})===true).map(([node])=>node);
+  }
   enter(id,node,now,near){
     ensure(!this.inside(id)&&now>=(this.#cooldowns.get(id)??-Infinity)&&this.#nodes.has(node)&&near({...this.#nodes.get(node)})===true,'PASSAGE_FORBIDDEN');
     this.#active.set(id,{node,at:now});

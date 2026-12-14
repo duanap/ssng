@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Rooms} from '../src/rooms.mjs';
+import {createApp} from '../src/server.mjs';
+import {createFixtureMatch} from '../src/lab-fixture.mjs';
+test('extended profile HTTP permission projection and anonymous monitor', {timeout:10000}, async t=>{
+ const rooms=new Rooms({labFactory:(r,now,options)=>createFixtureMatch(r,now,{...options,random:()=>0})});
+ const server=createApp({rooms});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
+ const url='http://127.0.0.1:'+server.address().port;
+ const post=(path,body,token)=>fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+ const a=await(await post('/api/create',{name:'A'})).json();
+ const b=await(await post('/api/join',{name:'B',code:a.state.code})).json();
+ const c=await(await post('/api/join',{name:'C',code:a.state.code})).json();
+ for(const p of [a,b,c])assert.equal((await post('/api/command',{type:'READY',value:true},p.token)).status,200);
+ assert.equal((await fetch(url+'/aux-controls.js')).status,200);
+ const g=await(await post('/api/lab/command',{type:'LAB_START',suite:'EXTENDED'},a.token)).json();
+ const state=async p=>(await fetch(url+'/api/lab/state',{headers:{Authorization:'Bearer '+p.token}})).json();
+ const bv=await state(b),cv=await state(c);
+ assert.equal(g.suite,'EXTENDED');assert.equal(g.state.round.self.role,'IMPOSTOR');
+ assert.equal(bv.state.round.self.role,'SPY');assert.equal(cv.state.round.self.role,'SOLDIER');
+ assert.equal(Object.hasOwn(bv.state,'passage'),false);assert.equal(Object.hasOwn(cv.state,'passage'),false);
+ assert.equal(cv.state.auxiliary.monitor,true);
+ const request=p=>post('/api/lab/command',{type:'LAB_ACTION',generation:g.generation,seq:1,message:{type:'MONITOR'}},p.token);
+ assert.equal((await request(a)).status,409);
+ const result=await(await request(c)).json();
+ assert.deepEqual(result.ack,[{id:'fixture-west',count:3},{id:'fixture-east',count:0}]);
+ assert.equal((await post('/api/command',{type:'START'},a.token)).status,409);
+});
+test('normal startup hides auxiliary client module',async t=>{
+ const server=createApp();await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ t.after(()=>new Promise(r=>server.close(r)));
+ assert.equal((await fetch('http://127.0.0.1:'+server.address().port+'/aux-controls.js')).status,404);
+});

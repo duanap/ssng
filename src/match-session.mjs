@@ -88,6 +88,10 @@ export class MatchSession {
     this.tick(now);let ack=null;
     ensure(this.#connected.has(actor),'PLAYER_OFFLINE');
     ensure(!this.#passages?.inside(actor)||message.type==='EXIT_PASSAGE','PASSAGE_FORBIDDEN');
+    const exclusive={PICKUP_PISTOL:'PISTOL_FORBIDDEN',FIRE_PISTOL:'PISTOL_FORBIDDEN',DISCOVER_BODY:'INSPECTION_FORBIDDEN',MONITOR:'MONITOR_FORBIDDEN'};
+    if(Object.hasOwn(exclusive,message.type)){
+      const r=this.#round.view(actor);ensure(!r.activeTask&&!r.activeDefuse,exclusive[message.type]);
+    }
     switch(message.type){
       case "MOVE":
         {const r=this.#round.view(actor);ensure(r.phase==="ACTION"&&r.self.alive&&!r.activeTask&&!r.activeDefuse,"MOVEMENT_FORBIDDEN");}
@@ -102,7 +106,7 @@ export class MatchSession {
       case 'INSPECT':ack=this.#round.inspect(actor,message.target,now);break;
       case 'ENTER_PASSAGE':{
         const v=this.#round.view(actor);
-        ensure(this.#passages&&v.phase==='ACTION'&&v.self.alive&&(v.self.role==='IMPOSTOR'||v.self.promoted===true),'PASSAGE_FORBIDDEN');
+        ensure(this.#passages&&v.phase==='ACTION'&&v.self.alive&&!v.activeTask&&!v.activeDefuse&&(v.self.role==='IMPOSTOR'||v.self.promoted===true),'PASSAGE_FORBIDDEN');
         this.#passages.enter(actor,message.node,now,p=>this.#near(actor,p,this.#passages.range));this.#world.setEnabled(actor,false);break;
       }
       case 'EXIT_PASSAGE':{
@@ -128,11 +132,32 @@ export class MatchSession {
     this.#sync();return {ack,state:this.view(actor)};
   }
   mediaPolicy(){return this.#communication?.mediaPolicy()??null;}
+  #auxiliaryView(actor,round,spatial,bodies,inside){
+    const active=round.phase==='ACTION'&&round.self.alive&&!inside&&!round.activeTask&&!round.activeDefuse;
+    const enemy=round.self.role==='IMPOSTOR'||round.self.promoted===true;
+    const result={};
+    if(this.#monitor)result.monitor=active&&this.#monitor.allowed(round)&&this.#near(actor,this.#monitor.position,this.#monitor.range);
+    if(this.#passages&&enemy&&round.self.alive)result.passageEntries=active?this.#passages.nearby(actor,this.#now,p=>this.#near(actor,p,this.#passages.range)):[];
+    if(round.pistol){
+      result.pistolPickup=!!(active&&round.pistol.available&&this.#near(actor,this.#stations.pistol,this.#policy.pistolPickupRange));
+      // Never filter target identities by their hidden roles. Actual policy runs on command.
+      result.pistolTargets=active&&round.pistol.held?spatial.others.filter(p=>this.#world.canInteract(actor,p.id,this.#policy.pistolFireRange)).map(p=>p.id):[];
+    }
+    const inspection=this.#round.inspectionOptions(actor);
+    if(inspection){
+      const visible=new Set(bodies.map(p=>p.id)),targets=new Set(round.meeting?.voters??spatial.others.map(p=>p.id));
+      result.inspection={discover:active?inspection.discover.filter(id=>visible.has(id)):[],targets:inside||round.activeTask||round.activeDefuse?[]:inspection.targets.filter(id=>targets.has(id))};
+    }
+    return result;
+  }
   view(actor){
     const round=this.#round.view(actor),distance=this.#policy.visibleDistance(round);
     ensure(Number.isFinite(distance)&&distance>=0,"INVALID_VIEW");
     const spatial=this.#world.view(actor,{maxDistance:round.phase==="ACTION"?distance:0,canObserve:()=>round.phase==="ACTION"&&round.self.alive});
     const bodies=round.phase==="ACTION"&&round.self.alive?[...this.#bodies].filter(([,p])=>this.#near(actor,p,distance)).map(([id,p])=>({id,position:{...p}})):[];
-    return {round,spatial,navigation:round.phase==='ACTION'&&round.self.alive?{hall:{...this.#stations.hall},tasks:round.tasks.filter(t=>!t.completed).map(t=>({id:t.id,position:{...this.#stations.tasks.get(t.id)}})),bombs:(round.sabotage?.bomb?.pending??[]).map(id=>({id,position:{...this.#stations.bombs.get(id)}}))}:null,nearby:round.phase==='ACTION'&&round.self.alive&&!this.#passages?.inside(actor)?{hall:this.#near(actor,this.#stations.hall,this.#policy.hallRange),tasks:round.tasks.filter(t=>!t.completed&&this.#near(actor,this.#stations.tasks.get(t.id),this.#policy.taskRange)).map(t=>t.id),bombs:(round.sabotage?.bomb?.pending??[]).filter(id=>this.#near(actor,this.#stations.bombs.get(id),this.#policy.defuseRange))}:null,bodies: this.#passages?.inside(actor)?[]:bodies,...(this.#passages?{passage:this.#passages.view(actor,this.#now)}:{}),...(this.#communication?{communication:this.#communication.view(actor)}:{})};
+    const inside=!!this.#passages?.inside(actor),enemy=round.self.role==='IMPOSTOR'||round.self.promoted===true;
+    const visibleBodies=inside?[]:bodies;
+    const auxiliary=this.#auxiliaryView(actor,round,spatial,visibleBodies,inside);
+    return {round,spatial,auxiliary,navigation:round.phase==='ACTION'&&round.self.alive&&!inside?{hall:{...this.#stations.hall},tasks:round.tasks.filter(t=>!t.completed).map(t=>({id:t.id,position:{...this.#stations.tasks.get(t.id)}})),bombs:(round.sabotage?.bomb?.pending??[]).map(id=>({id,position:{...this.#stations.bombs.get(id)}}))}:null,nearby:round.phase==='ACTION'&&round.self.alive&&!this.#passages?.inside(actor)?{hall:this.#near(actor,this.#stations.hall,this.#policy.hallRange),tasks:round.tasks.filter(t=>!t.completed&&this.#near(actor,this.#stations.tasks.get(t.id),this.#policy.taskRange)).map(t=>t.id),bombs:(round.sabotage?.bomb?.pending??[]).filter(id=>this.#near(actor,this.#stations.bombs.get(id),this.#policy.defuseRange))}:null,bodies:visibleBodies,...(this.#passages&&enemy&&round.self.alive?{passage:this.#passages.view(actor,this.#now)}:{}),...(this.#communication?{communication:this.#communication.view(actor)}:{})};
   }
 }
