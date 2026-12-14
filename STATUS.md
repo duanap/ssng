@@ -296,3 +296,15 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 
 - Strengthened the existing real HTTP ten-seat stream test: each soldier receives six engineering task projections, impostors receive none in the FULL fixture, each task object exposes only id/type/completed, and task IDs never cross between players. Existing checks continue covering per-seat roles, no roles in spatial others, no session tokens in frames, stream takeover, generation reset and stale input rejection.
 - This is an engineering privacy invariant for the current fixture. It does not establish the original game's task allocation counts or official role ratios.
+
+
+## Consolidated focused validation for stages 43–48
+
+- JavaScript syntax parsing: 12/12 changed modules, tools and test files passed in the connector runtime after stripping ESM imports/exports for parsing. This is not a full Node module loader run.
+- Evidence manifest pure validator: 5/5 focused scenarios (valid package metadata, mismatched baseline relation, path traversal, unknown gate ID and observation timestamp beyond video duration).
+- Task evidence coverage: 1/1 focused scenario (nine categories, partial behavior indexing remains pending review).
+- Map topology: 2/2 focused scenarios using the actual candidate validator and synthetic map fixture (valid eight-room connected graph; disconnected route rejected).
+- Actual filesystem SHA-256 streaming, media signature reads, symlink handling and CLI exit behavior remain unexecuted in native Node because the full checkout is unavailable. The new native HTTP contract and strengthened ten-seat HTTP assertions are committed but not run.
+- The optional Playwright HUD smoke was strengthened but not run; it still requires a locally built HUD, Playwright and Chromium. No real phone/browser acceptance is claimed.
+- New root tests: evidence-package 9, task-evidence 3, scene-bundle 2 and HTTP room contract 2 = 16. Declared totals now 364 root / 367 including optional packages; these are counts, not pass totals.
+- Root package and lock are both 0.41.0-dev. Optional third-party packages remain blocked by absent authentic lockfiles and registry access. No user evidence, original map, licensed model or visual reference was fabricated.
