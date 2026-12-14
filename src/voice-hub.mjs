@@ -1,6 +1,22 @@
 // Per-room SFU lifecycle. Actor must originate from authenticated server context.
 import {VoiceSfu} from './voice-sfu.mjs';
 function need(ok,code){if(!ok)throw Error(code);}
+function snapshotPolicy(p){
+ need(p&&typeof p==='object'&&!Array.isArray(p)&&typeof p.room==='string'&&p.room.length>0&&p.room.length<=64&&Number.isSafeInteger(p.generation)&&p.generation>0&&Number.isSafeInteger(p.epoch)&&p.epoch>0&&Array.isArray(p.members)&&p.members.length<=10,'INVALID_HUB_POLICY');
+ const members=p.members.map(m=>{
+  need(m&&typeof m.id==='string'&&m.id.length>0&&m.id.length<=128&&typeof m.connected==='boolean'&&typeof m.publish==='boolean'&&Array.isArray(m.subscribe)&&m.subscribe.length<=10&&new Set(m.subscribe).size===m.subscribe.length&&m.subscribe.every(id=>typeof id==='string'&&id.length>0&&id.length<=128&&id!==m.id)&&(!m.connected?(!m.publish&&!m.subscribe.length):true),'INVALID_HUB_POLICY');
+  return Object.freeze({id:m.id,connected:m.connected,publish:m.publish,subscribe:Object.freeze([...m.subscribe])});
+ });
+ const byId=new Map(members.map(m=>[m.id,m]));
+ need(byId.size===members.length&&members.every(m=>m.subscribe.every(id=>byId.get(id)?.connected&&byId.get(id)?.publish)),'INVALID_HUB_POLICY');
+ return Object.freeze({room:p.room,generation:p.generation,epoch:p.epoch,members:Object.freeze(members)});
+}
+function snapshotPolicies(list){
+ need(Array.isArray(list),'INVALID_HUB_POLICY');
+ const next=new Map();
+ for(const raw of list){const p=snapshotPolicy(raw);need(!next.has(p.room),'INVALID_HUB_POLICY');next.set(p.room,p);}
+ return next;
+}
 export class VoiceHub{
  #factory;#options;#policies=new Map();#entries=new Map();#closed=false;
  constructor({routerFactory,transportOptions}){need(typeof routerFactory==="function"&&transportOptions&&typeof transportOptions==="object","INVALID_VOICE_HUB");this.#factory=routerFactory;this.#options=transportOptions;}
@@ -9,8 +25,7 @@ export class VoiceHub{
  sync(list){
   if(this.#closed)return;
   try{
-   need(Array.isArray(list)&&new Set(list.map(p=>p.room)).size===list.length&&list.every(p=>typeof p.room==="string"&&p.room&&Number.isSafeInteger(p.generation)&&p.generation>0&&Number.isSafeInteger(p.epoch)&&p.epoch>0&&Array.isArray(p.members)),"INVALID_HUB_POLICY");
-   const next=new Map(list.map(p=>[p.room,p]));
+   const next=snapshotPolicies(list);
    for(const [room,e] of this.#entries){const p=next.get(room);if(!p||p.generation!==e.generation){this.#drop(room,e);continue;}if(e.sfu)e.sfu.sync(p);}
    this.#policies=next;
   }catch{this.close();}

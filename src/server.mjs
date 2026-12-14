@@ -17,7 +17,7 @@ const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 function json(res, status, body) {res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'}); res.end(JSON.stringify(body));}
 function bearer(req) {return req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];}
 async function readJson(req,maxBytes=4096) {
-  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) throw new RoomError('JSON_REQUIRED',415);
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) {req.resume();throw new RoomError('JSON_REQUIRED',415);}
   if (Number(req.headers['content-length']) > maxBytes) { req.resume(); throw new RoomError('BODY_TOO_LARGE',413); }
   let size=0; const chunks=[];
   for await (const part of req) { size+=part.length; if(size<=maxBytes) chunks.push(part); }

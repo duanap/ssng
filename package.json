@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.33.0-dev",
+  "version": "0.34.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -34,6 +34,7 @@
     "replica:readiness": "node tools/replica-readiness.mjs",
     "test:replica": "node --test test/replica-readiness.test.mjs test/lab-task-suite.test.mjs test/task-mechanics.test.mjs",
     "test:stream-leases": "node --test test/stream-leases.test.mjs test/lab-realtime.test.mjs test/socket-room.test.mjs test/room-runtime.test.mjs",
-    "test:server-hardening": "node --test test/rate-limit-buckets.test.mjs test/server-hardening.test.mjs test/native-http-regression.test.mjs"
+    "test:server-hardening": "node --test test/rate-limit-buckets.test.mjs test/server-hardening.test.mjs test/native-http-regression.test.mjs",
+    "test:voice-policy-snapshots": "node --test test/voice-hub.test.mjs test/voice-sfu.test.mjs test/voice-http.test.mjs"
   }
 }

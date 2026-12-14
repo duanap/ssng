@@ -9,14 +9,14 @@ function throws(fn,c){let err;try{fn();}catch(e){err=e;}ok(err?.message===c);}
 async function rejects(fn,c){let err;try{await fn();}catch(e){err=e;}ok(err?.message===c);}
 
 function mockRouter(){
- let serial=0;const events=[],resources=[],deferred={next:null};
+ let serial=0;const events=[],resources=[],deferred={next:null,consumeNext:null};
  const make=(kind,extra={})=>{
   const r={id:kind+"-"+(++serial),closed:false,...extra,close(){if(this.closed)return;this.closed=true;events.push("close:"+this.id);},async resume(){if(this.closed)throw Error("closed");this.paused=false;events.push("resume:"+this.id);}};
   resources.push(r);return r;
  };
  const router={closed:false,rtpCapabilities:{codecs:["opus"]},canConsume:()=>true,close(){this.closed=true;for(const r of resources)r.close();},async createWebRtcTransport(options){
   const wait=deferred.next;deferred.next=null;if(wait)await wait;
-  return make("transport",{options,iceParameters:{},iceCandidates:[],dtlsParameters:{},async connect({dtlsParameters}){this.dtls=dtlsParameters;},async produce(opts){return make("producer",{kind:opts.kind,paused:opts.paused,options:opts});},async consume(opts){return make("consumer",{kind:"audio",paused:opts.paused,rtpParameters:{},options:opts});}});
+  return make("transport",{options,iceParameters:{},iceCandidates:[],dtlsParameters:{},async connect({dtlsParameters}){this.dtls=dtlsParameters;},async produce(opts){return make("producer",{kind:opts.kind,paused:opts.paused,options:opts});},async consume(opts){const wait=deferred.consumeNext;deferred.consumeNext=null;if(wait)await wait;return make("consumer",{kind:"audio",paused:opts.paused,rtpParameters:{},options:opts});}});
  }};
  return {router,events,resources,deferred};
 }
@@ -35,3 +35,14 @@ test("epoch change closes resources before granting next speaker",async()=>{cons
 test("in-flight create revoked and late resource closed on policy update",async()=>{const f=fixture();let finish;f.deferred.next=new Promise(r=>finish=r);const pending=f.s.createTransport("a",f.stamp,"send");await rejects(()=>f.s.createTransport("a",f.stamp,"send"),"MEDIA_BUSY");f.s.sync({...policy(2),members:[{id:"a",connected:true,publish:false,subscribe:[]}]});finish();await rejects(()=>pending,"MEDIA_EPOCH");ok(f.resources.every(r=>r.closed));});
 test("leave closes producer and its downstream subscriptions, no cross-owner transport",async()=>{const f=fixture();await producer(f);const t=await transport(f.s,"b",f.stamp,"recv");await f.s.consume("b",f.stamp,{transportId:t.id,owner:"a",rtpCapabilities:{}});await rejects(()=>f.s.connect("a",f.stamp,{direction:"send",id:t.id,dtlsParameters:{}}),"MEDIA_TRANSPORT");f.s.leave("a",f.stamp);eq(f.s.join("b",f.stamp).producers,[]);ok(f.resources.filter(r=>r.id.startsWith("producer")||r.id.startsWith("consumer")).every(r=>r.closed));await producer(f);ok(f.s.join("b",f.stamp).producers.length===1);});
 test("invalid or same-epoch policy conflict fails closed; older epoch rejected",async()=>{const f=fixture();await producer(f);throws(()=>f.s.sync(policy(0)),"INVALID_MEDIA_POLICY");ok(f.s.closed&&f.router.closed);const g=fixture();g.s.sync(policy(2));throws(()=>g.s.sync(policy(1)),"STALE_MEDIA_POLICY");ok(!g.s.closed);const bad=policy(2);bad.members[0].publish=false;bad.members[1].subscribe=[];throws(()=>g.s.sync(bad),"MEDIA_EPOCH_CONFLICT");ok(g.s.closed);});
+
+test("in-flight consume is closed when the room media epoch changes",async()=>{
+ const f=fixture();await producer(f);const recv=await transport(f.s,"b",f.stamp,"recv");
+ let finish;f.deferred.consumeNext=new Promise(r=>finish=r);
+ const pending=f.s.consume("b",f.stamp,{transportId:recv.id,owner:"a",rtpCapabilities:{}});
+ await Promise.resolve();
+ f.s.sync(policy(2));finish();
+ await rejects(()=>pending,"MEDIA_EPOCH");
+ const late=f.resources.find(r=>r.id.startsWith("consumer-"));
+ ok(late?.closed);ok(f.resources.every(r=>r.closed));
+});

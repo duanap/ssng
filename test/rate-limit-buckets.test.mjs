@@ -17,10 +17,11 @@ test('capacity rejects new remote keys without evicting active buckets',()=>{
 });
 test('pruning retains one previous window and releases old addresses',()=>{
  const b=new RateLimitBuckets({capacity:3,windowMs:1000,retainWindows:1});
- b.get('old',0);b.get('recent',1000);b.get('current',2000);
- assert.equal(b.prune(2000),1);assert.equal(b.size,2);
+ b.get('old',0);b.get('recent',1000);
+ assert.equal(b.get('current',2000).count,0);assert.equal(b.size,2);
+ assert.equal(b.prune(2000),0);
  assert.equal(b.get('new',2000).count,0);assert.equal(b.size,3);
- assert.equal(b.prune(4000),2);assert.equal(b.size,1);
+ assert.equal(b.prune(3000),1);assert.equal(b.size,2);
 });
 test('invalid capacity, time and keys fail closed',()=>{
  for(const options of [{capacity:0},{capacity:65537},{windowMs:1},{retainWindows:-1}])assert.throws(()=>new RateLimitBuckets(options),/INVALID_RATE_LIMIT_BUCKETS/);
