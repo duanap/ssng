@@ -1,3 +1,32 @@
+# SSNG engineering status: 2026-12-14 / stages 27–30 (partial original-content progress)
+
+Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
+
+## Stage 27: evidence and map readiness
+
+- Rechecked 2021-04-14 official release, 2021-04-16 overview and contemporaneous guides. Exact-name task searches yielded task lists rather than verified medicine configuration or experiment restart operation sequences. No original-client or frame-by-frame recording inspection and no metric measurements.
+- `npm run replica:readiness` derives coverage from the actual FULL engineering profile and browser task catalog and validates the screenshot-only map reference. Reports 8 rooms, 7 observed connections (not navigable geometry), 2 interior branches pending, 14 unknown measurement categories, 9 named tasks, 7 engineering adapters, 0 fully verified original tasks. No new evidence gate closed.
+
+## Stage 28: task interaction
+
+- All nine names recognized; unsupported MEDICINE/LAB_RESTART cannot open a challenge. Six ordinary + one emergency engineering adapters remain, with explicit labels instead of implying all original tasks are implemented.
+- Emergency meter uses the displayed interval estimate to request UPDATE only when continuous dwell could meet the configured threshold. Server still owns success/clock and sequence. No periodic blind 250ms UPDATE traffic. Legacy motor and meter buttons bind session and inner sequence; Vue task callbacks capture displayed generation. Added target-slot indicator and password/motor attempt counts. No change to original-game assumptions or engineering task rules.
+
+## Stages 29–30: scene integration and HUD
+
+- SceneLease and optional trusted-host sceneSource in mountMobileHud: require fresh current seat/generation and exact four asset/manifest digests before calling the asynchronous load/prepare pipeline. Recheck after each async boundary, cancel pending loads, dispose late/obsolete handles, explicitly retry failures; no downgrade from bundled binding to map-only. No default asset source, approved record, sceneBinding or real model is provided by the engineering lab.
+- Stale HUD projects no old identity, tasks, investigation, settlement, coordinates or monitoring; communication closes on disconnect or meeting/result transition. Scene load errors are reported and retry is reachable outside pointer overlays. Actual Vue/Three/browser/device builds and interactions not verified.
+
+## Validation
+
+- Connector JavaScript final execution: 43 distinct cases passed (17 task/readiness including 4 new; 18 scene lease/HUD/touch/voice including 5 new; 8 page lifecycle including 1 new). Uses actual repository source with substituted Node crypto/fs/assertion/clone, AbortController, and DOM/fetch/timers as applicable. First scene run lacked AbortController; rerun with explicit substitute passed 18/18. No native browser/WebRTC/model loader proof.
+- Native Node 22.16.0: 3/3 task-controls test cases extracted unchanged from replica-readiness.test.mjs (not whole test file), re-executed against actual task-controls.js reconstructed in container and verified Git blob SHA 1386621a9c607912c488a34e46b847ec4b05101a. These overlap the 43 connector cases; do not count twice. Native node --check of that source passed. 10 JS modules/tests also passed connector syntax parsing after static ESM declarations were stripped (not native module builds).
+- Added 10 root tests; previous declared 293 root / 296 total becomes 303 root / 306 total. Declared count is not a full pass count.
+- Git clone/ls-remote still blocked by DNS; full npm run check, native full suite, optional builds, browser/phone and audio validation not performed.
+- T27–T30 implemented the readiness inventory, task UX, gated loading and HUD integration foundations, NOT the missing measured map, original medicine/restart mechanics, final assets, production gameplay or formal acceptance. G1–G5 remain closed.
+
+## Previous stage
+
 # SSNG engineering status: 2026-12-14 / stages 25–26
 
 Development branch only. Formal START and production startup remain blocked. No original-map substitutes, generated visual references, paid GitHub features, Actions, main merge or deployment.
