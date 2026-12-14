@@ -27,3 +27,7 @@ G1-G5 remain closed. Still needed: same-version complete walkthrough, actual doo
 - S23: [April 28 YouTube gameplay recording listing](https://www.youtube.com/watch?v=sDtOtwSilH8), publication date April 28, 2021. Video page metadata only.
 
 The actual footage could not be viewed frame-by-frame in this environment. These are research leads, not measurements or verified paths. The contemporaneous release notice confirms the room/task names but not the remaining medicine/archive/lab interactions. The map reference remains unchanged; no coordinates or task mechanics were fabricated. A measured-candidate validator and a review-gated renderer are now available to ingest future actual evidence, but no G/R evidence gate has been closed.
+
+## Stage 7 task evidence check
+
+Rechecked the April 14 update notice (S01), April 16 contemporary descriptions (S02/S05), and April 12 pre-release task guide (https://www.biubiu001.com/hpjy/30238.html). The first two confirm names and room count but not the three remaining task interactions; the pre-release guide cannot establish the final eight-room geometry or exact mechanics. No original medicine/archive/lab task rules or map measurements are promoted. Stage 7 adds an explicitly synthetic interaction profile for the six previously developed task adapters; G1–G5 and unresolved R items remain unchanged.

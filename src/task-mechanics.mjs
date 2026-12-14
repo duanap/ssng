@@ -95,7 +95,8 @@ export function meterDefinition({makeChallenge,minGapMs}){
       const inside=Math.max(0,Math.min(dt,exit)-Math.min(dt,entry));
       const startsInside=d.value>=lo&&d.value<=hi;
       const accumulated=(startsInside?d.dwell:0)+inside;
-      let done=accumulated>=p.dwellMs;
+      // Guard only sub-microsecond floating-point error at an exact boundary.
+      const done=accumulated+1e-6>=p.dwellMs;
       const value=Math.max(0,d.value-rate*dt);
       d.dwell=value>=lo&&value<=hi?accumulated:0;d.value=value;d.last=now;
       if(!done&&a.type==="TAP"){

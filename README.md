@@ -50,3 +50,7 @@ npm run voice:lab
 ```
 
 Open the lobby at http://127.0.0.1:8080 in independent tabs, enter the lab, start a test round and enable voice. Microphone capture requires a separate explicit gesture and current speaking permission. See [voice lab](docs/VOICE_LAB.md). Actual dependency installation, worker/audio/media and browser checks are pending; do not expose these endpoints publicly.
+
+## Stage 7: full task interaction lab
+
+`npm run lab` still defaults to the QUICK profile for backward-compatible wire smoke tests. The host can choose FULL in /lab to assign all five implemented ordinary task kinds to each soldier and use the existing separate emergency interaction. Wire connection/disconnection, password digits/confirmation, three-by-three pipe rotation, object search, three timed motor rings, and emergency meter all have interactive test controls. The server continues to decide task completion; stale UI session/sequence actions are dropped. FULL locations, distributions, challenge timing and puzzle content are engineering fixtures, not the original layout or rules. The three unverified task interactions remain pending. See docs/ENGINEERING_LAB.md.

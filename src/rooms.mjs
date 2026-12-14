@@ -59,7 +59,7 @@ export class Rooms {
   create(name) {
     name = nameOf(name); this.sweep();
     requireThat(this.#rooms.size < this.maxRooms, 'CAPACITY', 503);
-    const room = {code: this.#newCode(), host: null, players: new Map(), version: 0, lastActive: this.#now(),match:null,generation:0,revision:0,receipts:new Map()};
+    const room = {code: this.#newCode(), host: null, players: new Map(), version: 0, lastActive: this.#now(),match:null,suite:null,generation:0,revision:0,receipts:new Map()};
     this.#rooms.set(room.code, room);
     return this.#add(room, name);
   }
@@ -86,7 +86,7 @@ export class Rooms {
     return { code: room.code, version: room.version, phase: 'LOBBY', host: room.host,
       self: {id: player.id, preference: player.preference},
       players: [...room.players.values()].map(p => ({id:p.id, name:p.name, ready:p.ready, connected:p.connected})),
-      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation,voice:!!this.#mediaObserver}}:{}) };
+      gate: releaseGate(), ...(this.labEnabled?{lab:{active:!!room.match,generation:room.generation,voice:!!this.#mediaObserver,suite:room.suite}}:{}) };
   }
   state(token) { const {room, player} = this.#auth(token); return this.#view(room, player); }
   command(token, command){try{return this.#command(token,command);}finally{this.#notifyMedia();}}
@@ -115,14 +115,14 @@ export class Rooms {
   }
   #resetLab(room){
     if(!room.match)return;
-    room.match=null;room.generation++;room.receipts.clear();
+    room.match=null;room.suite=null;room.generation++;room.receipts.clear();
     for(const p of room.players.values())delete p.lastInputAt;
     for(const p of room.players.values())p.ready=false;
     room.version++;
   }
   #syncLabConnections(room){room.match?.setConnected?.([...room.players.values()].filter(p=>p.connected).map(p=>p.id));}
   #labView(room,player,ack=null){
-    return {generation:room.generation,revision:++room.revision,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state:room.match.view(player.id)};
+    return {generation:room.generation,suite:room.suite,revision:++room.revision,lastSequence:room.receipts.get(player.id)?.seq??0,ack,state:room.match.view(player.id)};
   }
   labState(token){try{return this.#labState(token);}finally{this.#notifyMedia();}}
   #labState(token){
@@ -174,9 +174,11 @@ export class Rooms {
       requireThat(!room.match,'LAB_IN_PROGRESS',409);
       requireThat(room.players.size>=2&&[...room.players.values()].every(p=>p.ready&&p.connected),'LAB_NOT_READY',409);
       const roster=[...room.players.values()].map(p=>({id:p.id,preference:p.preference}));
-      const match=this.#labFactory(roster,this.#now());
+      const suite=command.suite??'QUICK';
+      requireThat(['QUICK','FULL'].includes(suite),'INVALID_LAB_SUITE');
+      const match=this.#labFactory(roster,this.#now(),{suite});
       requireThat(match&&['view','tick','command'].every(k=>typeof match[k]==='function'),'INVALID_LAB_MATCH',500);
-      room.match=match;room.generation++;room.receipts.clear();room.version++;
+      room.match=match;room.suite=suite;room.generation++;room.receipts.clear();room.version++;
       return this.#labView(room,player);
     }
     if(command.type==='LAB_RESET'){

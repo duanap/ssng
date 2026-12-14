@@ -1,5 +1,6 @@
 import {StreamParser} from './stream.js';
 import {SnapshotBuffer,InputState,joystickVector} from './lab-client.js';
+import {taskName,activeChallenge,taskCommand,pipePorts,motorPhase,displayMeter} from './task-controls.js';
 const $=id=>document.getElementById(id);
 const token=sessionStorage.getItem('ssng-session');
 const snapshots=new SnapshotBuffer(),input=new InputState();
@@ -91,6 +92,7 @@ async function control(type){
   if(commandBusy||!lobby)return;commandBusy=true;render();
   try{
     const body={type};
+    if(type==='LAB_START')body.suite=$('lab-suite').value;
     if(type==='LAB_RESET')body.generation=snapshots.latest?.generation??lobby.lab.generation;
     const result=await api('lab/command',body);
     if(result.reset)resetState();else accept(result);
@@ -140,33 +142,90 @@ async function pump(){
   try{await api('lab/input',packet,{timeout:1000});input.settle(packet);}
   catch(e){input.settle(packet,{retry:!e.status||e.status===429});if(e.code==='LAB_GENERATION')void fetchLobby();if(!e.status){halt();connected=false;status('输入重连');}}
 }
-function taskStep(kind,s,act){void action({type:kind==='defuse'?'STEP_DEFUSE':'STEP_TASK',sessionId:s.sessionId,seq:s.seq+1,action:act});}
+function taskStep(kind,s,act){
+  const r=snapshots.latest?.state.round,message=taskCommand(r,s.sessionId,s.seq,act);
+  if(message&&!commandBusy)void action(message);
+}
+function latestTaskStep(act){
+  const active=activeChallenge(snapshots.latest?.state.round);
+  if(active)taskStep(active.type,active.session,act);
+}
+function serverDisplayTime(){
+  const at=snapshots.latest?.state.spatial.at??0;
+  return at+Math.min(250,Math.max(0,performance.now()-lastFrameAt));
+}
 function renderTask(r){
-  const s=r.activeDefuse??r.activeTask,kind=r.activeDefuse?'defuse':'task';
+  const active=activeChallenge(r),s=active?.session,type=active?.type;
   $('task-panel').hidden=!s;
   if(!s){selectedWire=-1;taskKey='';return;}
   if(taskKey!==s.sessionId){taskKey=s.sessionId;selectedWire=-1;}
-  const c=s.challenge;
-  $('task-title').textContent=kind==='defuse'?'限时光标 · 工程夹具':'连接电线 · 工程夹具';
-  if(Array.isArray(c.left)&&Array.isArray(c.right)){
-    const key=JSON.stringify([s.sessionId,s.seq,c.links,selectedWire]);
+  const c=s.challenge,send=act=>taskStep(type,s,act);
+  $('task-title').textContent=taskName(type)+' · 工程夹具';
+  $('cancel-task').disabled=commandBusy;
+  const key=JSON.stringify([s.sessionId,s.seq,selectedWire,commandBusy]);
+  if(type==='WIRE'){
     keyed('challenge',key,()=>{
       const g=document.createElement('div');g.className='grid';
       for(let i=0;i<c.left.length;i++){
-        g.append(btn((colors[c.left[i]]??c.left[i])+(c.links[i]!==null?' · 已连':''),()=>{selectedWire=i;render();},false,'wire-'+c.left[i]+(selectedWire===i?' selected':'')+(c.links[i]!==null?' wire-linked':'')));
-        g.append(btn(colors[c.right[i]]??c.right[i],()=>{if(selectedWire<0)return;const left=selectedWire;selectedWire=-1;taskStep(kind,s,{type:'CONNECT',left,right:i});},selectedWire<0,'wire-'+c.right[i]));
+        g.append(btn((colors[c.left[i]]??c.left[i])+(c.links[i]!==null?' · 已连':''),()=>{selectedWire=i;render();},commandBusy,'wire-'+c.left[i]+(selectedWire===i?' selected':'')+(c.links[i]!==null?' wire-linked':'')));
+        g.append(btn(colors[c.right[i]]??c.right[i],()=>{if(selectedWire<0)return;const left=selectedWire;selectedWire=-1;send({type:'CONNECT',left,right:i});},commandBusy||selectedWire<0,'wire-'+c.right[i]));
       }
-      return [paragraph('先选择左侧，再选择右侧同色端点。'),g];
+      const result=[paragraph('选择左侧和右侧同色端点。'),g];
+      if(c.allowDisconnect&&selectedWire>=0&&c.links[selectedWire]!==null)result.push(btn('断开所选电线',()=>send({type:'DISCONNECT',left:selectedWire}),commandBusy,'secondary'));
+      return result;
     });
-  }else if(Number.isFinite(c.value)&&Number.isInteger(c.slot)){
+  }else if(type==='PASSWORD'){
+    keyed('challenge',key,()=>{
+      const clue=paragraph(c.clues.join(' · ')),entry=paragraph('输入：'+(c.entry.join(' ')||'—')+'　尝试 '+c.attempts);
+      const g=document.createElement('div');g.className='task-grid-three';
+      c.digits.forEach((d,i)=>g.append(btn(d,()=>send({type:'DIGIT',index:i}),commandBusy||c.entry.includes(d)||c.entry.length===3)));
+      const controls=document.createElement('div');controls.className='row';
+      controls.append(btn('清空',()=>send({type:'CLEAR'}),commandBusy||!c.entry.length,'secondary'));
+      if(c.submitMode==='CONFIRM')controls.append(btn('确认',()=>send({type:'CONFIRM'}),commandBusy||c.entry.length!==3));
+      return [clue,entry,g,controls];
+    });
+  }else if(type==='PIPE'){
+    keyed('challenge',key,()=>{
+      const g=document.createElement('div');g.className='task-grid-three pipe-grid';
+      const glyph={1:'↑',2:'→',4:'↓',8:'←'};
+      c.grid.forEach((mask,i)=>{
+        const ports=pipePorts(mask);
+        const prefix=i===c.entry*3?'入口 · ':i===c.exit*3+2?'出口 · ':'';
+        const button=btn(prefix+(ports.map(p=>glyph[p]).join(' ')||'空'),()=>send({type:'ROTATE',index:i}),commandBusy||!ports.length,'secondary');
+        button.setAttribute('aria-label','第 '+(Math.floor(i/3)+1)+' 行第 '+(i%3+1)+' 列，'+prefix+ports.map(p=>glyph[p]).join(' '));g.append(button);
+      });
+      return [paragraph('点按旋转管件，连接入口与出口。'),g];
+    });
+  }else if(type==='BUG_SEARCH'){
+    keyed('challenge',key,()=>{
+      const g=document.createElement('div');g.className='task-grid-three';
+      c.objects.forEach((id,i)=>g.append(btn('玩偶 '+(i+1)+(c.checked.includes(id)?' · 已检查':''),()=>send({type:'SEARCH',object:id}),commandBusy||c.checked.includes(id),'secondary')));
+      return [paragraph('逐个检查玩偶，寻找隐藏物。'),g];
+    });
+  }else if(type==='MOTOR'){
+    keyed('challenge','motor:'+s.sessionId,()=>{
+      const output=document.createElement('p');output.id='motor-value';
+      const progress=document.createElement('progress');progress.id='motor-bar';progress.max=1;
+      const stop=btn('停止当前转盘',()=>{const a=activeChallenge(snapshots.latest?.state.round);if(a?.type==='MOTOR')latestTaskStep({type:'STOP',ring:a.session.challenge.index});});stop.id='motor-stop';
+      return [paragraph('在目标角度停止，依次完成三个转盘。'),output,progress,stop];
+    });
+    const ring=c.rings[c.index];
+    if(ring){
+      const phase=motorPhase(ring,c.start,serverDisplayTime());
+      $('motor-bar').value=phase;$('motor-value').textContent='转盘 '+(c.index+1)+'/3 · 当前 '+Math.round(phase*360)+'° · 目标 '+Math.round(ring.target*360)+'° ±'+Math.round(ring.tolerance*360)+'° · 失误 '+c.misses;
+    }
+    $('motor-stop').disabled=commandBusy||!ring;
+  }else if(type==='BOMB_DEFUSE'){
     keyed('challenge','meter:'+s.sessionId,()=>{
       const output=document.createElement('p');output.id='meter-value';
       const progress=document.createElement('progress');progress.id='meter-bar';progress.max=1;
-      const tap=btn('点击维持光标',()=>{const a=snapshots.latest?.state.round.activeDefuse;if(a)taskStep('defuse',a,{type:'TAP'});});
+      const tap=btn('点击维持光标',()=>latestTaskStep({type:'TAP'}));tap.id='meter-tap';
       return [output,progress,tap];
     });
-    $('meter-bar').value=c.value;$('meter-value').textContent='目标 '+(c.slot*25)+'–'+((c.slot+1)*25)+'% · 当前 '+Math.round(c.value*100)+'% · 停留 '+Math.floor(c.dwell)+' / '+c.dwellMs+' ms';
-  }else keyed('challenge','unsupported:'+s.sessionId,()=>[paragraph('当前任务类型暂未接入客户端')]);
+    const d=displayMeter(c,serverDisplayTime());
+    $('meter-bar').value=d.value;$('meter-value').textContent='目标 '+Math.round(d.lo*100)+'–'+Math.round(d.hi*100)+'% · 当前 '+Math.round(d.value*100)+'% · 服务端确认 '+Math.floor(d.confirmedDwell)+' / '+d.requiredDwell+' ms';
+    $('meter-tap').disabled=commandBusy;
+  }
 }
 function currentVoicePolicy(){
   const f=snapshots.latest,c=f?.state.communication;
@@ -218,11 +277,12 @@ function render(){
   $('room-title').textContent=lobby?'房间 '+lobby.code:'未连接房间';
   $('room-detail').textContent=lobby?lobby.players.map(p=>p.name+' '+(p.ready?'已准备':'未准备')+(p.connected?'':' · 离线')).join(' / '):'请先创建或加入房间';
   $('start').disabled=commandBusy||!lobby||lobby.lab.active||lobby.host!==lobby.self.id||lobby.players.length<2||!lobby.players.every(p=>p.ready&&p.connected);
+  $('lab-suite').disabled=commandBusy||!lobby||lobby.host!==lobby.self.id||!!lobby.lab.active;
   syncVoice();if(!active)return;
   const {round:r,spatial,nearby,navigation,communication:c,bodies}=f.state,actionPhase=r.phase==='ACTION'&&r.self.alive;
   const sample=snapshots.sample(performance.now());
   $('identity').textContent=(roleName[r.self.role]??r.self.role)+(r.self.alive?' · 存活':' · 已淘汰');
-  $('phase').textContent=phaseName[r.phase]??r.phase;$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
+  $('phase').textContent=(phaseName[r.phase]??r.phase)+' · '+(f.suite==='FULL'?'全任务':'快速');$('clock').textContent='行动 '+sec(r.remaining)+' 秒';$('progress').textContent='任务 '+r.progress.completed+'/'+r.progress.total;
   $('reset').hidden=lobby.host!==lobby.self.id;$('reset').disabled=commandBusy;
   $('action').hidden=!actionPhase;$('position').textContent='本人坐标 X/Z：'+point(spatial.self.position);
   $('look-value').textContent=Math.round(spatial.self.yaw*180/Math.PI)+'°';
@@ -232,8 +292,8 @@ function render(){
   keyed('bodies',JSON.stringify(bodies.map(p=>[p.id,point(p.position),name(p.id)])),()=>bodies.length?bodies.map(p=>line(name(p.id)+' · '+point(p.position),btn('报告',()=>void action({type:'MEET',kind:'REPORT',bodyId:p.id})))):[paragraph('无可见盒子')]);
   const skillKey=JSON.stringify([actionPhase,nearby?.hall,r.self.role,r.self.promoted,r.sabotage?.bomb?.pending,r.sabotage?.cooldownMs===0,r.sabotage?.smokeMs>0]);
   keyed('skills',skillKey,()=>{const nodes=[];if(actionPhase){if(nearby?.hall)nodes.push(btn('紧急会议',()=>void action({type:'MEET',kind:'HALL'})));if(r.self.role==='IMPOSTOR'||r.self.promoted){nodes.push(btn('炸弹',()=>void action({type:'SABOTAGE',kind:'BOMB'}),r.sabotage?.cooldownMs!==0),btn('烟雾',()=>void action({type:'SABOTAGE',kind:'SMOKE'}),r.sabotage?.cooldownMs!==0));}}return nodes;});
-  keyed('objectives',JSON.stringify(navigation),()=>navigation?[paragraph('会议点 '+point(navigation.hall)),...navigation.tasks.map(t=>paragraph('个人任务 '+point(t.position))),...navigation.bombs.map(b=>paragraph('紧急点 '+b.id+' · '+point(b.position)))]:[]);
-  keyed('tasks',JSON.stringify([r.tasks,nearby?.tasks,r.activeTask?.sessionId,r.activeDefuse?.sessionId,actionPhase]),()=>r.tasks.length?r.tasks.map(t=>line((t.type==='WIRE'?'连接电线':t.type)+(t.completed?' · 完成':''),!t.completed?btn('执行',()=>{halt();void action({type:'BEGIN_TASK',taskId:t.id});},!actionPhase||!nearby?.tasks.includes(t.id)||!!r.activeTask||!!r.activeDefuse):null)):[paragraph('无个人任务')]);
+  keyed('objectives',JSON.stringify(navigation),()=>navigation?[paragraph('会议点 '+point(navigation.hall)),...navigation.tasks.map(t=>paragraph(taskName(r.tasks.find(x=>x.id===t.id)?.type)+' · '+point(t.position))),...navigation.bombs.map(b=>paragraph('紧急点 '+b.id+' · '+point(b.position)))]:[]);
+  keyed('tasks',JSON.stringify([r.tasks,nearby?.tasks,r.activeTask?.sessionId,r.activeDefuse?.sessionId,actionPhase]),()=>r.tasks.length?r.tasks.map(t=>line(taskName(t.type)+(t.completed?' · 完成':''),!t.completed?btn('执行',()=>{halt();void action({type:'BEGIN_TASK',taskId:t.id});},!actionPhase||!nearby?.tasks.includes(t.id)||!!r.activeTask||!!r.activeDefuse):null)):[paragraph('无个人任务')]);
   keyed('bombs',JSON.stringify([r.sabotage?.bomb?.pending,nearby?.bombs,r.activeTask?.sessionId,r.activeDefuse?.sessionId,r.self.role,actionPhase]),()=>(r.sabotage?.bomb?.pending??[]).map(id=>line('紧急点 '+id,r.self.role==='SOLDIER'?btn('解除',()=>{halt();void action({type:'BEGIN_DEFUSE',point:id});},!actionPhase||!nearby?.bombs.includes(id)||!!r.activeTask||!!r.activeDefuse):null)));
   if(r.sabotage?.bomb)$('progress').textContent+=' · 紧急 '+sec(r.sabotage.bomb.remainingMs)+' 秒';
   renderTask(r);
