@@ -246,3 +246,12 @@ See docs/ROOM_RUNTIME.md for test manifest and constraints.
 - Runtime `releaseGate()` derives G1–G5 blockers from the same ledger, avoiding a separate hard-coded gate list. G0 is scoped to the selected 2021-04 baseline; R20 is engineering-only and R21 is selected-scope, neither is misreported as original gameplay verification.
 - R rules can only be marked VERIFIED with reviewer, observation time, SHA-256 evidence artifact, source refs and test refs. Gates can only be PASSED with equivalent verification. Added five tests for ledger completeness, duplicate IDs, evidence-required transitions, source integrity and non-blocking scope rows.
 - This is an evidence bookkeeping tool, not new historical evidence. Current R01–R19 and G1–G5 remain blocked; no original game rule, map coordinate, or asset was invented.
+
+
+## Consolidated native/connector checks for stages 40–42
+
+- Stage 40 map/actor candidate validators: 6/6 focused connector checks (valid license record, blank/control-character rejection). Not a native asset-package CLI run.
+- Stage 41 shared collision-core: 6/6 focused connector checks against actual `public/collision-core.js` (existing wall slide, descriptor copy isolation, 2048-wall limit, out-of-bounds wall rejection, movement overflow rejection and zero-speed edge). Not a full spatial/prediction test-suite run.
+- Stage 42 replica evidence ledger: 5/5 focused connector tests against actual `src/replica-evidence.mjs` and `src/rules.mjs`. Confirms R01–R21/G0–G5 completeness, required evidence on VERIFIED/PASSED transitions, source ID validation, and agreement with runtime release blockers.
+- Root package advanced to 0.38.0-dev. npm 10.9.2 generated the new dependency-free root lock offline; `npm ci --ignore-scripts --offline --no-audit --no-fund` passed in the isolated fixture. Git blob hash for the committed package-lock is `78839e7a670878a91ac91745ea189216f737b32b`.
+- New top-level tests since stage 39: two generic collision tests and five replica-evidence tests. Declared totals are now 348 root / 351 including optional packages. This remains a count, not a full-suite pass result.
