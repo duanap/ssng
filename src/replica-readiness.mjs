@@ -8,8 +8,8 @@ export function replicaReadiness(reference){
  const map=validateReferenceMap(reference);
  const suite=createLabTaskSuite({suite:'FULL',random:()=>0});
  const actual=new Set([...suite.types,...(suite.emergency?['BOMB_DEFUSE']:[])]);
- const tasks=taskCatalog().map(t=>({...t,engineeringAdapter:actual.has(t.type)}));
- if(tasks.some(t=>!actual.has(t.type)&&t.engineeringAdapter)||[...actual].some(type=>!tasks.some(t=>t.type===type)))throw Error('TASK_CATALOG_MISMATCH');
+ const tasks=taskCatalog();
+ if(tasks.some(t=>t.engineeringAdapter!==actual.has(t.type))||[...actual].some(type=>!tasks.some(t=>t.type===type)))throw Error('TASK_CATALOG_MISMATCH');
  const gate=releaseGate();
  return {baseline:gate.baseline,productionAllowed:false,renderAuthorized:false,blockers:gate.blockers,
   map:{...map,rooms:reference.rooms.map(r=>({id:r.id,name:r.name,measurementRequired:true})),unmeasured:reference.unknown.slice(),requiredBeforeFreeze:reference.requiredBeforeGeometryFreeze.slice()},

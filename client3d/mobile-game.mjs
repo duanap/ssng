@@ -12,7 +12,7 @@ export const MobileGame=defineComponent({
  setup(props){
   const read=()=>props.host.read(),view=shallowRef(read()),pitch=ref(0),sceneError=ref(''),stick=ref({x:0,z:0});
   const communicationOpen=ref(false);
-  let timer=null,lastGeneration=0,communicationTrigger=null;
+  let timer=null,lastGeneration=0,lastPhase='WAITING',communicationTrigger=null;
   const model=()=>mobileHud(view.value.frame,view.value.context);
   const liveModel=()=>{const x=read();return mobileHud(x.frame,x.context);};
   const touch=new TouchControls({canMove:()=>!communicationOpen.value&&liveModel().canMove,move:(x,z)=>props.host.move(x,z),look:(dx,dy)=>{pitch.value=cameraAngle(0,pitch.value,dx,dy).pitch;props.host.turn(dx*.006);},stop:()=>props.host.stop(),stick:v=>stick.value=v});
@@ -23,6 +23,9 @@ export const MobileGame=defineComponent({
    const next=read(),m=mobileHud(next.frame,next.context);
    if(m.generation!==lastGeneration){lastGeneration=m.generation;pitch.value=0;sceneError.value='';communicationOpen.value=false;stop();}
    else if((!m.canMove||communicationOpen.value)&&touch.active)stop();
+   if(!m.fresh||m.phase!==lastPhase&&(m.phase==='MEETING'||m.phase==='ENDED')){communicationOpen.value=false;communicationTrigger=null;}
+   lastPhase=m.phase;
+   props.host.refreshScene?.();
    view.value=next;
   }
   function intent(request){
@@ -33,8 +36,10 @@ export const MobileGame=defineComponent({
   onMounted(()=>{refresh();timer=setInterval(refresh,100);window.addEventListener('blur',stop);window.addEventListener('resize',stop);window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',hide);});
   onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('blur',stop);window.removeEventListener('resize',stop);window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hide);stop();});
   function renderScene(){
-   const scene=props.scene,live=read();
-   if(!sceneBindingMatches(live.frame,scene)||sceneError.value)return h('div',{class:'sg-scene-placeholder'},[h('strong',sceneError.value?'场景不可用':'场景尚未审核'),h('small','仅显示联机 HUD，不加载替代地图'),live.frame?h('small','服务端坐标 '+live.frame.state.spatial.self.position.x.toFixed(2)+' / '+live.frame.state.spatial.self.position.z.toFixed(2)+' · 可见 '+live.frame.state.spatial.others.length+' 人'):null,live.frame?.state.prediction&&live.sample?h('small','本地显示 '+live.sample.self.position.x.toFixed(2)+' / '+live.sample.self.position.z.toFixed(2)):null]);
+   const scene=props.scene,live=read(),fresh=mobileHud(live.frame,live.context).fresh;
+   if(!fresh)return h('div',{class:'sg-scene-placeholder'},[h('strong','等待最新对局状态')]);
+   const status=props.host.sceneStatus?.()??'UNAVAILABLE';
+   if(!sceneBindingMatches(live.frame,scene)||sceneError.value)return h('div',{class:'sg-scene-placeholder'},[h('strong',sceneError.value||status==='ERROR'?'场景不可用':status==='LOADING'?'正在校验场景资源':'场景尚未审核'),h('small','仅显示联机 HUD，不加载替代地图'),live.frame?h('small','服务端坐标 '+live.frame.state.spatial.self.position.x.toFixed(2)+' / '+live.frame.state.spatial.self.position.z.toFixed(2)+' · 可见 '+live.frame.state.spatial.others.length+' 人'):null,live.frame?.state.prediction&&live.sample?h('small','本地显示 '+live.sample.self.position.x.toFixed(2)+' / '+live.sample.self.position.z.toFixed(2)):null,status==='ERROR'?h('button',{type:'button',onClick:()=>props.host.retryScene?.()},'重试加载'):null]);
    return h(GameScene,{key:live.frame.generation+':'+scene.review.mapId,manifestBytes:scene.manifestBytes,glbBytes:scene.glbBytes,review:scene.review,actorFactory:scene.actorFactory,getFrame:()=>{const x=read();return sceneFrame(x.frame,x.sample,x.context,scene,pitch.value);},onError:e=>{sceneError.value=e.message;}});
   }
   return ()=>{
@@ -42,10 +47,10 @@ export const MobileGame=defineComponent({
    const b=(label,click,disabled=false,cls='')=>h('button',{type:'button',onClick:click,disabled,class:cls},label);
    const command=c=>h('button',{key:c.id,type:'button',disabled:!c.enabled,onClick:()=>intent({generation:m.generation,id:c.id})},c.label);
    const controls=m.commands.filter(c=>c.group!=='meeting'&&!c.id.startsWith('cancel:'));
-   const voice=()=>view.value.voice?.enabled?h('div',{class:'sg-voice'},[h('small',view.value.voice.microphone?'麦克风开启':'语音接收'),b('关闭语音',()=>props.host.stopVoice?.())]):null;
+   const voice=()=>m.fresh&&view.value.voice?.enabled?h('div',{class:'sg-voice'},[h('small',view.value.voice.microphone?'麦克风开启':'语音接收'),b('关闭语音',()=>props.host.stopVoice?.())]):null;
    const message=()=>h('p',{class:'sg-message',role:'status'},view.value.message??'');
    return h('main',{class:'sg-client','aria-label':'手机游戏 HUD'},[
-    h('header',{class:'sg-top',inert:communicationOpen.value},[h('div',[h('strong',m.role+(m.promoted?' · 已晋升':'')),h('small',m.exileMode+(m.spyMode?' · 双面间谍':'')),h('small',m.fresh?(m.alive?({ACTION:'行动',MEETING:'会议',ENDED:'已结束'}[m.phase]??'等待'):'已淘汰'):'连接中断')]),h('div',{class:'sg-progress'},[h('span','任务 '+m.progress.completed+'/'+m.progress.total),h('progress',{max:Math.max(1,m.progress.total),value:m.progress.completed})]),h('div',{class:'sg-time'},[h('strong',sec(m.remaining)+' 秒'),m.emergency!==null?h('small','紧急 '+sec(m.emergency)+' 秒'):null]),voice(),b('交流',openCommunication),b('返回',()=>props.host.close())]),
+    h('header',{class:'sg-top',inert:communicationOpen.value},[h('div',[h('strong',m.role+(m.promoted?' · 已晋升':'')),h('small',m.exileMode+(m.spyMode?' · 双面间谍':'')),h('small',m.fresh?(m.alive?({ACTION:'行动',MEETING:'会议',ENDED:'已结束'}[m.phase]??'等待'):'已淘汰'):'连接中断')]),h('div',{class:'sg-progress'},[h('span','任务 '+m.progress.completed+'/'+m.progress.total),h('progress',{max:Math.max(1,m.progress.total),value:m.progress.completed})]),h('div',{class:'sg-time'},[h('strong',sec(m.remaining)+' 秒'),m.emergency!==null?h('small','紧急 '+sec(m.emergency)+' 秒'):null]),voice(),b('交流',openCommunication,!m.fresh),b('返回',()=>props.host.close())]),
     message(),m.exileNotice&&m.phase==='ACTION'?h('p',{class:'sg-message',role:'status'},m.exileNotice):null,
     h('div',{class:'sg-content',inert:communicationOpen.value},[
      h('aside',{class:'sg-tasks'},[h('h2','个人任务'),...m.tasks.map(t=>h('div',{key:t.id,class:t.completed?'sg-done':''},(t.completed?'✓ ':'○ ')+t.label)),...m.inspection.map((x,i)=>h('p',{key:i},'私人查证：'+x.name+' · '+x.result))]),
@@ -57,7 +62,7 @@ export const MobileGame=defineComponent({
       m.inside?h('div',{class:'sg-overlay'},'通道内，请选择可用出口'):null,
       !m.alive&&m.phase==='ACTION'?h('div',{class:'sg-overlay'},'已淘汰'):null
      ]),
-     h('aside',{class:'sg-actions'},[h('h2','操作'),...controls.map(command),!controls.length?h('p','暂无可用操作'):null,...(view.value.monitor?.counts??[]).map(x=>h('p',{key:x.id},x.id+'：'+x.count)),b('语音 / 文字 / 笔记',openCommunication)])
+     h('aside',{class:'sg-actions'},[h('h2','操作'),...controls.map(command),!controls.length?h('p','暂无可用操作'):null,...(m.fresh?view.value.monitor?.counts??[]:[]).map(x=>h('p',{key:x.id},x.id+'：'+x.count)),b('语音 / 文字 / 笔记',openCommunication,!m.fresh)])
     ]),
     m.task?h('div',{class:'sg-modal',inert:communicationOpen.value},[h(TaskOverlay,{key:m.task.session.sessionId,active:m.task,generation:m.generation,disabled:!m.fresh||ctx.busy,at,onIntent:intent}),message()]):null,
     m.phase==='MEETING'?h('div',{class:'sg-modal',inert:communicationOpen.value},[h('section',{class:'sg-task-dialog'},[h('h2','会议'),h('p',m.meeting?(m.meeting.phase==='SPEECH'?'发言：'+m.meeting.speaker:'投票')+' · '+sec(m.meeting.remaining)+' 秒':'已淘汰'),h('div',{class:'sg-votes'},m.commands.filter(c=>c.group==='meeting').map(command)),m.meeting?.voted?h('p','已投票'):null,voice(),message(),b('语音 / 文字 / 笔记',openCommunication)])]):null,

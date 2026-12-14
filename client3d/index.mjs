@@ -5,3 +5,4 @@ export {mobileHud,resolveHudIntent,sceneFrame,sceneBindingMatches} from './game-
 export {prepareActorFactory} from './actor-model.mjs';
 export {auditSceneBundle,readReviewedSceneBundle} from './scene-bundle.mjs';
 export {prepareReviewedScene} from './reviewed-scene.mjs';
+export {SceneLease} from './scene-lease.mjs';

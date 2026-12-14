@@ -1,6 +1,6 @@
 {
   "name": "ssng",
-  "version": "0.28.0-dev",
+  "version": "0.30.0-dev",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,7 +20,7 @@
     "test:lobby": "node --test test/lobby-replacement.test.mjs test/stream.test.mjs",
     "test:exile": "node --test test/exile-mode.test.mjs test/exile-display.test.mjs test/exile-http.test.mjs",
     "scene:verify": "node tools/verify-scene-package.mjs",
-    "test:scene": "node --test test/scene-bundle.test.mjs test/scene-package.test.mjs test/scene-camera.test.mjs test/mobile-hud.test.mjs test/asset-budget.test.mjs",
+    "test:scene": "node --test test/scene-bundle.test.mjs test/scene-package.test.mjs test/scene-camera.test.mjs test/mobile-hud.test.mjs test/asset-budget.test.mjs test/scene-lease.test.mjs",
     "test:lab-page": "node --test test/lab-lifecycle.test.mjs test/lab-page-lifecycle.test.mjs",
     "verify:delivery": "node tools/verify-delivery.mjs",
     "test:command-fences": "node --test test/command-fences.test.mjs test/runtime-resilience.test.mjs test/lab-page-lifecycle.test.mjs test/delivery-runner.test.mjs",

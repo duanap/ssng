@@ -37,3 +37,9 @@ The offline scene:verify command and readReviewedSceneBundle/prepareReviewedScen
 共享 GLB reader 在构建 WebGL 对象前拒绝节点环、重复父节点、重复或非根场景入口、超深树、非法内嵌 bufferView / image / accessor 引用以及超过上限的资产结构。map/actor 审核报告附 structure 数量统计。现有 JSON-only 测试夹具继续允许省略 accessor 计数，因此这不是完整 glTF 合规性/可绘制性检查。默认手机渲染预算为 160 万绘制像素、单边 4096、原 DPR 上限 1.5；按容器大小降分辨率，不改变 CSS 尺寸或视野。预算是工程默认值，需设备性能实测后校准。
 
 没有添加真实地图或资产，未更改证据要求、可信审核与服务端绑定、生产门禁。没有验证贴图实际解码尺寸、材质复杂度、GPU 帧率或真实 Three.js 构建。
+
+## Stage 29–30：可撤销的宿主场景接入
+
+`mountMobileHud(root, host, {sceneSource:{review,load}})` 由可信宿主显式提供独立审核记录与异步资源提供器；load({signal,review}) 返回四份字节，不从候选包读取审批、不接受客户端随意指定的 URL。SceneLease 必须看到同一代次、同一座位且新鲜的服务端 sceneBinding，四个摘要与可信审核一致，才调用 load/prepareReviewedScene；准备完成后复查绑定。换局、换座、过期、卸载时撤销并清理晚到资源；失败只允许明确重试。现有静态 scene 兼容接口保留，完整包绑定不能降级成只有地图摘要。普通工程 lab 未配置 sceneSource，也没有 sceneBinding，故不会加载或渲染任何候选地图。断线 HUD 不保留旧私有任务、查证、结算、位置及监控显示。
+
+当前只完成技术接入，不签发审核记录、不提供正式地图或角色、不改变正式发布门禁。尚未构建/实测 Vue、Three.js 和真实资产。

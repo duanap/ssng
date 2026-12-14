@@ -6,6 +6,7 @@ const roles={SOLDIER:'特种兵',IMPOSTOR:'内鬼',SPY:'双面间谍'};
 export function mobileHud(frame,{connected=false,now=0,receivedAt=0,busy=false,players=[]}={}){
  const r=frame?.state?.round,s=frame?.state;
  const fresh=!!r&&connected&&Number.isFinite(now)&&Number.isFinite(receivedAt)&&now>=receivedAt&&now-receivedAt<1200;
+ if(!fresh)return {generation:frame?.generation??0,revision:frame?.revision??0,fresh:false,canMove:false,phase:'WAITING',role:'未知',promoted:false,alive:false,inside:false,remaining:0,progress:{completed:0,total:0},tasks:[],task:null,commands:[],meeting:null,emergency:null,outcome:null,exileMode:'',spyMode:false,exileNotice:null,inspection:[],at:0};
  const a=auxiliaryControls(frame),alive=r?.self?.alive===true,action=alive&&r.phase==='ACTION',free=action&&!a.inside&&!r.activeTask&&!r.activeDefuse;
  const canAct=fresh&&!busy,commands=[];
  const name=id=>players.find(p=>p.id===id)?.name??String(id).slice(0,6);
@@ -46,8 +47,8 @@ export function resolveHudIntent(frame,context,{generation,id,sessionId,seq,acti
 // must agree on the exact map and digest for this generation.
 export function sceneBindingMatches(frame,scene){
  const binding=frame?.state?.sceneBinding,review=scene?.review;
- const bundled=review?.actorManifestSha256!==undefined||review?.actorSha256!==undefined;
- const actorsMatch=!bundled||(['actorManifestSha256','actorSha256'].every(k=>typeof review[k]==='string'&&/^[a-f0-9]{64}$/.test(review[k])&&binding?.[k]===review[k]));
+ const bundled=['actorManifestSha256','actorSha256'].some(k=>review?.[k]!==undefined||binding?.[k]!==undefined);
+ const actorsMatch=!bundled||(['actorManifestSha256','actorSha256'].every(k=>typeof review?.[k]==='string'&&/^[a-f0-9]{64}$/.test(review[k])&&binding?.[k]===review[k]));
  return !!(actorsMatch&&Number.isSafeInteger(frame?.generation)&&frame.generation>0&&scene?.capability==='REVIEWED_SCENE'&&review?.renderAllowed===true&&binding?.kind==='REVIEWED_SCENE'&&binding.generation===frame.generation&&binding.mapId===review.mapId&&binding.manifestSha256===review.manifestSha256&&binding.assetSha256===review.assetSha256&&typeof binding.mapId==='string'&&binding.mapId.length>0&&/^[a-f0-9]{64}$/.test(binding.manifestSha256)&&/^[a-f0-9]{64}$/.test(binding.assetSha256));
 }
 export function sceneFrame(frame,sample,context,scene,pitch=0){
