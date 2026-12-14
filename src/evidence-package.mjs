@@ -29,7 +29,7 @@ function validateObservation(o,a){
  if(a.mediaType.startsWith("video/")){if(!Number.isSafeInteger(a.durationMs)||a.durationMs<1||a.durationMs>86_400_000||o.atMs>a.durationMs)fail("INVALID_OBSERVATION_TIME");}
  else if(!a.mediaType.startsWith("image/")||o.atMs!==0)fail("INVALID_OBSERVATION_TIME");
 }
-function validateManifest(m){
+export function validateEvidenceManifest(m){
  if(!object(m)||!exact(m,new Set(["schemaVersion","kind","packageId","baseline","createdAt","recordedBy","artifacts"])))fail("INVALID_EVIDENCE_MANIFEST");
  if(m.schemaVersion!==1||m.kind!=="SSNG_REPLICA_EVIDENCE_PACKAGE"||!text(m.packageId,64)||!/^[a-z0-9][a-z0-9-]{0,63}$/.test(m.packageId)||!text(m.baseline,80)||!iso(m.createdAt)||!text(m.recordedBy,80))fail("INVALID_EVIDENCE_MANIFEST");
  if(!Array.isArray(m.artifacts)||m.artifacts.length<1||m.artifacts.length>MAX_ARTIFACTS)fail("INVALID_ARTIFACT_LIST");
@@ -99,7 +99,7 @@ function refCoverage(artifacts,field,ids,baseline,selected){
 export async function auditEvidencePackage(directory){
  if(typeof directory!=="string"||!directory.trim())fail("EVIDENCE_DIRECTORY_REQUIRED");
  const requested=resolve(directory),rs=await lstat(requested);if(!rs.isDirectory()||rs.isSymbolicLink())fail("INVALID_EVIDENCE_DIRECTORY");
- const root=await realpath(requested),manifest=await readManifest(resolve(root,"manifest.json")),checked=validateManifest(manifest);
+ const root=await realpath(requested),manifest=await readManifest(resolve(root,"manifest.json")),checked=validateEvidenceManifest(manifest);
  const dir=resolve(root,"artifacts"),ds=await lstat(dir);if(!ds.isDirectory()||ds.isSymbolicLink())fail("INVALID_ARTIFACT_DIRECTORY");
  const entries=await readdir(dir,{withFileTypes:true}),expected=new Set([...checked.paths].map(p=>p.slice(10)));
  for(const e of entries){if(!e.isFile()||e.isSymbolicLink())fail("UNSAFE_ARTIFACT_ENTRY");if(!expected.has(e.name))fail("UNREFERENCED_ARTIFACT_FILE");}

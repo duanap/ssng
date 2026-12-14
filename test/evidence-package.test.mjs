@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,mkdir,writeFile,rm,symlink} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {auditEvidencePackage} from "../src/evidence-package.mjs";
+import {auditEvidencePackage,validateEvidenceManifest} from "../src/evidence-package.mjs";
 const baseline="2021-04-eight-room",png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]),mp4=Buffer.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,0,0]),sha=b=>createHash("sha256").update(b).digest("hex");
 function artifact(bytes,patch={}){return {id:"map-shot",path:"artifacts/map.png",kind:"SCREENSHOT",mediaType:"image/png",bytes:bytes.length,sha256:sha(bytes),description:"Synthetic fixture only",recordedAt:"2026-12-14T10:00:00Z",recordedBy:"fixture-reviewer",version:baseline,versionRelation:"MATCHES_BASELINE",sourceRefs:["S13"],ruleRefs:["R18"],gateRefs:["G1"],...patch};}
 function manifest(artifacts=[artifact(png)]){return {schemaVersion:1,kind:"SSNG_REPLICA_EVIDENCE_PACKAGE",packageId:"map-review-fixture",baseline,createdAt:"2026-12-14T10:00:00Z",recordedBy:"fixture-reviewer",artifacts};}
@@ -37,4 +37,16 @@ test("unreferenced artifact files and unknown source IDs are rejected",async t=>
  const root=await fixture(t);await writeFile(join(root,"artifacts","extra.png"),png);await assert.rejects(auditEvidencePackage(root),/UNREFERENCED_ARTIFACT_FILE/);
  await rm(join(root,"artifacts","extra.png"));const a=artifact(png,{sourceRefs:["S999"]});await writeFile(join(root,"manifest.json"),JSON.stringify(manifest([a])));
  await assert.rejects(auditEvidencePackage(root),/INVALID_ARTIFACT_REFERENCES/);
+});
+
+test("pure manifest validation rejects cross-version claims, unsafe paths and malformed task references",()=>{
+ const good=validateEvidenceManifest(manifest());assert.equal(good.totalBytes,png.length);
+ assert.throws(()=>validateEvidenceManifest(manifest([artifact(png,{version:"2021-06-23",versionRelation:"MATCHES_BASELINE"})])),/ARTIFACT_VERSION_RELATION_MISMATCH/);
+ assert.throws(()=>validateEvidenceManifest(manifest([artifact(png,{path:"artifacts/../x.png"})])),/INVALID_ARTIFACT_PATH/);
+ assert.throws(()=>validateEvidenceManifest(manifest([artifact(png,{ruleRefs:["R99"]})])),/INVALID_ARTIFACT_REFERENCES/);
+});
+test("pure manifest validation requires video durations and task recording observations",()=>{
+ assert.throws(()=>validateEvidenceManifest(manifest([artifact(mp4,{path:"artifacts/run.mp4",mediaType:"video/mp4",kind:"TASK_RECORDING",bytes:mp4.length,sha256:sha(mp4)})])),/INVALID_VIDEO_DURATION/);
+ const video=artifact(mp4,{path:"artifacts/run.mp4",mediaType:"video/mp4",kind:"TASK_RECORDING",bytes:mp4.length,sha256:sha(mp4),durationMs:1000,observations:[{taskType:"PIPE",behavior:"START",atMs:1001,note:"late"}]});
+ assert.throws(()=>validateEvidenceManifest(manifest([video])),/INVALID_OBSERVATION_TIME/);
 });
