@@ -53,3 +53,7 @@ dcc26737da4a95b7579c859e5ecb5769e400ebde tools/verify-scene-package.mjs
 - `npm run check:source` 自动发现维护目录下的 JS/MJS/CJS，包括新增测试；排除依赖、生成 bundle 和构建目录；缺目录或意外符号链接即失败。根 check 先运行该检查再执行 node --test。
 - `npm run verify:delivery -- --browser` 增加 browser-hud；必须本次 hud-build PASS，否则 BLOCKED。浏览器验证两种手机横屏尺寸、HUD 不渲染未经批准地图、私人笔记隔离、摇杆移动/释放、会议投票与重开前重置。需本机安装 Playwright/Chromium；工具不安装依赖、不启用外部联机、不申请麦克风。
 - 原版地图、任务、素材、真机性能、真实语音仍须单独验收。所有自动步骤通过也不代表允许正式发布。
+
+## Stage 32：验收归属与未覆盖项
+
+验收计划增加独立 `replica-readiness` 结构检查。结果记录运行时 Node/平台/架构、检查前后的 Git HEAD、工作树洁净状态和 package 版本。只有同一干净提交、相同版本且所有选定检查 PASS 才标记 selectedChecksComplete；源码未提交、无 Git 工作树、检查期间版本/HEAD 改变等均使归属不成立，退出码 2（存在失败时仍为 1）。所有 FAIL/BLOCKED 项与未选的浏览器项继续出现在 notCovered。这里的 Git 归属不能证明第三方依赖树可重现，也不能替代实际原版、设备及媒体验收。报告仍始终 productionAllowed:false；不启动生产服务、不自动安装依赖、不部署。

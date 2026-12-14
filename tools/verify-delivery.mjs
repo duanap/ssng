@@ -1,5 +1,5 @@
 // Local-only acceptance runner. Never installs packages or authorizes release.
-import {readFileSync} from 'node:fs';
+import {readFileSync,realpathSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {resolve,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -8,6 +8,7 @@ const ROOT=fileURLToPath(new URL('../',import.meta.url));
 export function deliveryPlan({browser=false}={}){
  return [
   {id:'root-check',package:'.',args:['run','check'],timeout:180000},
+  {id:'replica-readiness',package:'.',args:['run','replica:readiness'],timeout:30000},
   {id:'scene-build',package:'client3d',args:['run','build'],timeout:180000},
   {id:'hud-build',package:'client3d',args:['run','build:hud'],timeout:180000},
   {id:'socket-build',package:'network',args:['run','build'],timeout:180000},
@@ -36,8 +37,36 @@ function defaultRun(step,root){
  const result=spawnSync(command,args,{cwd,stdio:'inherit',timeout:step.timeout,shell:!step.python&&!npmCli&&process.platform==='win32'});
  return {ok:result.status===0&&!result.error,status:result.status,error:result.error?.code??result.signal??null};
 }
-export function verifyDelivery({root=ROOT,browser=false,inspect=dependencyProblems,run=defaultRun,log=()=>{}}={}){
- const steps=[],checked=new Map();
+// Attribution is separate from a successful process exit. An uncommitted
+// reconstruction, dirty checkout or changing HEAD cannot be release evidence.
+export function checkoutEvidence(root){
+ let version=null,commit=null,clean=null;
+ try{
+  const v=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version;
+  if(typeof v==='string'&&v.length>0&&v.length<=80)version=v;
+ }catch{/* unidentifiable package */}
+ const git=(...args)=>{
+  const r=spawnSync('git',args,{cwd:root,encoding:'utf8',timeout:10000,maxBuffer:4*1024*1024,windowsHide:true});
+  if(r.status!==0||r.error||typeof r.stdout!=='string')throw Error('GIT_EVIDENCE_UNAVAILABLE');
+  return r.stdout.trim();
+ };
+ try{
+  if(realpathSync(git('rev-parse','--show-toplevel'))!==realpathSync(root))throw Error('NOT_REPOSITORY_ROOT');
+  const head=git('rev-parse','--verify','HEAD');
+  if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head))throw Error('INVALID_HEAD');
+  commit=head;
+  clean=git('status','--porcelain=v1','--untracked-files=all','--ignore-submodules=none')==='';
+ }catch{/* fail closed without leaking paths or shell output */}
+ return {version,commit,clean};
+}
+function evidence(read,root){
+ try{
+  const r=read(root);
+  return {version:typeof r?.version==='string'&&r.version?r.version:null,commit:typeof r?.commit==='string'&&/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(r.commit)?r.commit:null,clean:typeof r?.clean==='boolean'?r.clean:null};
+ }catch{return {version:null,commit:null,clean:null};}
+}
+export function verifyDelivery({root=ROOT,browser=false,inspect=dependencyProblems,run=defaultRun,provenance=checkoutEvidence,log=()=>{}}={}){
+ const before=evidence(provenance,root),steps=[],checked=new Map();
  for(const step of deliveryPlan({browser})){
   let result;
   try{
@@ -56,7 +85,10 @@ export function verifyDelivery({root=ROOT,browser=false,inspect=dependencyProble
   log(result.id+': '+result.state+(result.reason?' - '+result.reason:''));
  }
  const failed=steps.filter(x=>x.state==='FAIL').length,blocked=steps.filter(x=>x.state==='BLOCKED').length;
- return {steps,passed:steps.filter(x=>x.state==='PASS').length,failed,blocked,exitCode:failed?1:blocked?2:0,productionAllowed:false,notCovered:[...(!browser?['browser-lobby','browser-hud']:[]),'actual WebRTC audio and device acceptance','original map/task/asset evidence']};
+ const after=evidence(provenance,root);
+ const attributable=before.clean===true&&after.clean===true&&before.commit!==null&&before.commit===after.commit&&before.version!==null&&before.version===after.version;
+ const notCovered=[...steps.filter(s=>s.state!=='PASS').map(s=>s.id),...(!browser?['browser-lobby','browser-hud']:[]),...(!attributable?['clean unchanged checkout']:[]),'actual WebRTC audio and device acceptance','original map/task/asset evidence'];
+ return {steps,passed:steps.filter(x=>x.state==='PASS').length,failed,blocked,source:{before,after,attributable},runtime:{node:process.version,platform:process.platform,arch:process.arch},selectedChecksComplete:!failed&&!blocked&&attributable,exitCode:failed?1:blocked||!attributable?2:0,productionAllowed:false,notCovered};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  const flags=process.argv.slice(2);

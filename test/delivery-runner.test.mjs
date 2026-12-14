@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {deliveryPlan,dependencyProblems,verifyDelivery} from '../tools/verify-delivery.mjs';
+import {spawnSync} from 'node:child_process';
+import {deliveryPlan,dependencyProblems,verifyDelivery,checkoutEvidence} from '../tools/verify-delivery.mjs';
 
 test('delivery plan is local only and continues every independent step after failure',()=>{
  const ids=[],report=verifyDelivery({inspect:()=>[],run:step=>{ids.push(step.id);return {ok:step.id!=='root-check',status:step.id==='root-check'?1:0};}});
- assert.deepEqual(ids,deliveryPlan().map(s=>s.id));assert.equal(report.failed,1);assert.equal(report.passed,6);assert.equal(report.exitCode,1);assert.equal(report.productionAllowed,false);
+ assert.deepEqual(ids,deliveryPlan().map(s=>s.id));assert.equal(report.failed,1);assert.equal(report.passed,7);assert.equal(report.exitCode,1);assert.equal(report.productionAllowed,false);
  assert.ok(deliveryPlan().every(s=>!s.args.includes('install')&&!s.args.includes('deploy')));
 });
 test('missing dependencies block only their own steps, and browser smoke is opt-in',()=>{
@@ -35,4 +36,49 @@ test('browser HUD requires its own successful build; other independent checks co
  assert.ok(called.includes('browser-lobby'));assert.ok(!called.includes('browser-hud'));
  assert.deepEqual(report.steps.at(-1),{id:'browser-hud',state:'BLOCKED',reason:'Prerequisite not passed: hud-build'});
  assert.equal(report.productionAllowed,false);
+});
+
+const cleanSource={version:'0.32.0-dev',commit:'a'.repeat(40),clean:true};
+const pass=()=>({ok:true,status:0});
+test('all selected checks are attributable only to a clean unchanged commit; manual gates remain',()=>{
+ const r=verifyDelivery({inspect:()=>[],run:pass,provenance:()=>cleanSource});
+ assert.equal(r.exitCode,0);assert.equal(r.selectedChecksComplete,true);assert.equal(r.source.attributable,true);
+ assert.equal(r.productionAllowed,false);assert.ok(r.notCovered.includes('browser-hud'));assert.ok(r.notCovered.includes('original map/task/asset evidence'));
+ assert.ok(r.steps.some(s=>s.id==='replica-readiness'));
+});
+test('dirty, unavailable and changed commit or version prevent complete acceptance',()=>{
+ for(const after of [{...cleanSource,clean:false},{...cleanSource,commit:'b'.repeat(40)},{...cleanSource,version:'0.33.0-dev'},null]){
+  let n=0;const r=verifyDelivery({inspect:()=>[],run:pass,provenance:()=>n++?after:cleanSource});
+  assert.equal(r.failed,0);assert.equal(r.blocked,0);assert.equal(r.exitCode,2);assert.equal(r.selectedChecksComplete,false);
+  assert.equal(r.source.attributable,false);assert.ok(r.notCovered.includes('clean unchanged checkout'));
+ }
+});
+test('failed and blocked browser steps remain explicitly unverified, along with other failures',()=>{
+ const r=verifyDelivery({browser:true,inspect:()=>[],provenance:()=>cleanSource,run:s=>({ok:!['hud-build','browser-lobby'].includes(s.id),status:['hud-build','browser-lobby'].includes(s.id)?1:0})});
+ assert.equal(r.exitCode,1);assert.equal(r.selectedChecksComplete,false);
+ for(const id of ['hud-build','browser-lobby','browser-hud'])assert.ok(r.notCovered.includes(id));
+ assert.equal(r.productionAllowed,false);
+});
+function gitFixture(t,scripts={}){
+ const root=mkdtempSync(join(tmpdir(),'ssng-evidence-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const git=(...args)=>{
+  const r=spawnSync('git',args,{cwd:root,encoding:'utf8',timeout:10000});
+  assert.equal(r.status,0,r.error?.message??r.stderr);return r.stdout.trim();
+ };
+ git('init','-q');writeFileSync(join(root,'package.json'),JSON.stringify({version:'0.32.0-dev',scripts}));
+ git('add','package.json');git('-c','user.name=SSNG test','-c','user.email=ssng-test@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture');
+ return {root,git};
+}
+test('actual git provenance rejects dirty files, untracked files and nested directories',t=>{
+ const f=gitFixture(t);const baseline=checkoutEvidence(f.root);assert.equal(baseline.clean,true);assert.equal(baseline.commit,f.git('rev-parse','HEAD'));assert.equal(baseline.version,'0.32.0-dev');
+ writeFileSync(join(f.root,'new.txt'),'untracked');assert.equal(checkoutEvidence(f.root).clean,false);rmSync(join(f.root,'new.txt'));
+ writeFileSync(join(f.root,'package.json'),'{"version":"changed"}');assert.equal(checkoutEvidence(f.root).clean,false);
+ const sub=join(f.root,'nested');mkdirSync(sub);writeFileSync(join(sub,'package.json'),'{"version":"nested"}');assert.equal(checkoutEvidence(sub).commit,null);
+});
+test('native subprocess runner records actual success, nonzero exit and missing optional dependency',t=>{
+ const f=gitFixture(t,{check:'node -e "process.exit(0)"','replica:readiness':'node -e "process.exit(7)"'});
+ const r=verifyDelivery({root:f.root,inspect:(_,pkg)=>pkg==='.'?[]:['fixture optional dependencies unavailable']});
+ assert.equal(r.source.attributable,true);assert.equal(r.steps[0].state,'PASS');
+ assert.deepEqual(r.steps[1],{id:'replica-readiness',state:'FAIL',reason:'exit 7'});
+ assert.equal(r.failed,1);assert.equal(r.blocked,6);assert.equal(r.exitCode,1);assert.equal(r.selectedChecksComplete,false);
 });
