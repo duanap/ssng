@@ -12,7 +12,7 @@ function disposeConsumer(c){
 }
 
 export class VoiceClient {
- #call;#makeDevice;#capture;#sink;#notify;#policy=null;#state=null;#enabled=false;
+ #call;#makeDevice;#capture;#sink;#notify;#policy=null;#state=null;#enabled=false;#leaving=null;#intent=0;
  constructor({call,deviceFactory,capture,audioSink,notify=()=>{}}){
   need([call,deviceFactory,capture,audioSink,notify].every(fn=>typeof fn==="function"),"INVALID_VOICE_CLIENT");
   this.#call=call;this.#makeDevice=deviceFactory;this.#capture=capture;this.#sink=audioSink;this.#notify=notify;
@@ -60,13 +60,24 @@ export class VoiceClient {
    s[direction]=resource;return resource;
   }catch(err){closeResource(resource);throw err;}
  }
+ // A same-epoch LEAVE retires the server seat; it must settle before retrying.
+ #leave(s){
+  if(!s)return this.#leaving??Promise.resolve();
+  const pending=(async()=>{try{await this.#call({type:"LEAVE",...s.stamp});}catch{}})();
+  this.#leaving=pending;
+  void pending.then(()=>{if(this.#leaving===pending)this.#leaving=null;});
+  return pending;
+ }
  async #abort(s,err){
   if(this.#state!==s)return;
-  this.#state=null;this.#clear(s);this.#enabled=false;this.#notify(err?.message??"语音连接失败");
-  try{await this.#call({type:"LEAVE",...s.stamp});}catch{}
+  this.#state=null;this.#clear(s);this.#enabled=false;
+  const leaving=this.#leave(s);this.#notify(err?.message??"语音连接失败");await leaving;
  }
  async enable(){
   need(this.#policy,"VOICE_NOT_READY");
+  const intent=++this.#intent;
+  if(this.#leaving)await this.#leaving;
+  if(intent!==this.#intent)return;
   if(!this.#enabled){this.#enabled=true;this.#replace();}
   await this.refresh();
  }
@@ -121,7 +132,7 @@ export class VoiceClient {
   }finally{s.busy=false;}
  }
  async disable(){
-  const s=this.#state;this.#enabled=false;this.#state=null;this.#clear(s);this.#notify("语音已关闭");
-  if(s)try{await this.#call({type:"LEAVE",...s.stamp});}catch{}
+  ++this.#intent;const s=this.#state;this.#enabled=false;this.#state=null;this.#clear(s);
+  const leaving=this.#leave(s);this.#notify("语音已关闭");await leaving;
  }
 }

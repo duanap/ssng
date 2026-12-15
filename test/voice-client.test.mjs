@@ -67,3 +67,15 @@ test("already ended capture cannot create a send transport or be shown as active
  await rejects(()=>f.client.startMicrophone(),"MICROPHONE_ENDED");
  ok(!f.client.microphone&&!f.client.enabled);ok(!f.calls.some(c=>c.type==="CREATE_TRANSPORT"||c.type==="PRODUCE"));
 });
+test("voice retry waits for previous LEAVE, and closing cancels a pending retry",async()=>{
+ const f=clientFixture();f.policy();await f.client.enable();await f.client.startMicrophone();
+ let release;f.setCallHook(q=>q.type==="LEAVE"?new Promise(r=>release=r):undefined);
+ f.resources.find(r=>r.id==="send").emit("connectionstatechange","failed");
+ ok(!f.client.enabled&&!f.client.microphone);const count=f.calls.length;
+ const retry=f.client.enable();await Promise.resolve();
+ const premature=f.calls.length!==count||f.client.enabled;
+ release();await retry;ok(!premature);ok(f.client.enabled);eq(f.calls.slice(count).map(q=>q.type),["JOIN"]);
+ await f.client.startMicrophone();f.resources.filter(r=>r.id==="send").at(-1).emit("connectionstatechange","failed");
+ const before=f.calls.length,again=f.client.enable(),closing=f.client.disable();
+ release();await Promise.all([again,closing]);ok(!f.client.enabled&&!f.client.microphone);eq(f.calls.length,before);
+});

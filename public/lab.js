@@ -311,6 +311,8 @@ async function toggleVoice(){
   try{
     if(voiceClient?.enabled){await stopVoice();return;}
     const p=currentVoicePolicy();if(!p)return;
+    // A failed client may still have an in-flight LEAVE. Reuse its retry fence.
+    if(voiceClient){voiceClient.update(p);await voiceClient.enable();return;}
     const module=await import('/voice-bundle.js');
     if(attempt!==voiceAttempt||document.hidden||!currentVoicePolicy())return;
     voiceClient=module.createBrowserVoice({call:body=>api('lab/voice',body),audioRoot:$('voice-audio'),notify:voiceStatus});
