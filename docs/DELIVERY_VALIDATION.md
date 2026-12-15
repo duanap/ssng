@@ -150,3 +150,9 @@ The eight new regression tests are committed and included in existing `test:serv
 - FULL profile 新增 1000 组固定种子生成测试，逐组检查 WIRE 端点集合、PASSWORD 唯一解、BUG_SEARCH 目标私有性、MOTOR 参数范围、ARCHIVE 值域、PIPE 初始不可解及 BOMB_DEFUSE 参数范围。
 - TaskBook 新增 TTL 精确边界合同：expires 前一刻仍有效，expires 时 active 返回 null、step 返回 TASK_EXPIRED；同一时刻允许建立新 session，旧 session ID 不能复活或操作新会话。
 - 新增 test:task-invariants，集中运行挑战生成与任务会话边界测试。
+
+## F12 收尾：原生十人及 HTTP 联机验收（2026-12-15）
+
+- 基于 0e24c87 的实际源文件依赖闭包，逐项核验 Git blob；Node 22.16.0 / npm 10.9.2。根 package/lock 离线安装成功。原生 test/ten-seat-matrix.test.mjs 19/19，通过两种任务胜利、明暗牌/间谍、投票、紧急任务、超时、重连和投影隔离；test/native-http-regression.test.mjs 与 test/http-room-contract.test.mjs 合计 6/6，真实 loopback TCP/HTTP 和 NDJSON。加上语音 8 项、键盘音效 3 项，本地重建子集 npm test 36/36，并非完整仓库测试。
+- 一次性本地端到端实测：真实 createApp，十个独立 token，FULL 工程对局、明牌、间谍；116 次 HTTP 请求、十路当前状态流（另一次替换连接）、一次任务重连续做并完成、三次会议与投票、间谍晋升，十个客户端 HTTP 状态与 NDJSON 最终结算一致：SOLDIER / ALL_IMPOSTORS_OUT。注入确定性时钟和 RNG；游戏时钟 81300ms。不新增测试文件，不改变正式规则。
+- 不等同于十人真人/原版对局；真实 SFU、浏览器完整构建、手机设备、九类原版任务与地图仍待验收。F02/F12/F14 不得据此标为完成。
