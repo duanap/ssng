@@ -145,7 +145,11 @@ export class MatchSession {
   #auxiliaryView(actor,round,spatial,bodies,inside){
     const active=round.phase==='ACTION'&&round.self.alive&&!inside&&!round.activeTask&&!round.activeDefuse;
     const enemy=round.self.role==='IMPOSTOR'||round.self.promoted===true;
-    const result={};
+    // Interaction reach is narrower than visibility. Never filter candidates by hidden role.
+    const result={
+      eliminateTargets:active&&enemy&&this.#now>=round.self.readyAt?spatial.others.filter(p=>this.#world.canInteract(actor,p.id,this.#policy.eliminateRange)).map(p=>p.id):[],
+      reportTargets:round.phase==='ACTION'&&round.self.alive&&!inside?bodies.filter(p=>this.#near(actor,p.position,this.#policy.reportRange)).map(p=>p.id):[]
+    };
     if(this.#monitor)result.monitor=active&&this.#monitor.allowed(round)&&this.#near(actor,this.#monitor.position,this.#monitor.range);
     if(this.#passages&&enemy&&round.self.alive)result.passageEntries=active?this.#passages.nearby(actor,this.#now,p=>this.#near(actor,p,this.#passages.range)):[];
     if(round.pistol){

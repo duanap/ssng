@@ -347,19 +347,18 @@ function render(){
   $('action').hidden=!actionPhase;$('position').textContent='本人坐标 X/Z：'+point(spatial.self.position);
   $('look-value').textContent=Math.round(spatial.self.yaw*180/Math.PI)+'°';
   const other=sample?.others??[];
-  const canEliminate=actionPhase&&!r.activeTask&&!r.activeDefuse&&(r.self.role==='IMPOSTOR'||r.self.promoted)&&spatial.at>=r.self.readyAt;
-  keyed('visible',JSON.stringify([other.map(p=>p.id),canEliminate,a.fire,commandBusy]),()=>other.length?other.map(p=>{
+  keyed('visible',JSON.stringify([other.map(p=>p.id),a.eliminate,a.fire,commandBusy]),()=>other.length?other.map(p=>{
     const actions=document.createElement('div');actions.className='row';
-    if(canEliminate)actions.append(btn('淘汰',()=>void action({type:'ELIMINATE',target:p.id}),commandBusy,'secondary'));
+    if(a.eliminate.includes(p.id))actions.append(btn('淘汰',()=>void action({type:'ELIMINATE',target:p.id}),commandBusy,'secondary'));
     if(a.fire.includes(p.id))actions.append(btn('使用手枪',()=>void action({type:'FIRE_PISTOL',target:p.id}),commandBusy,'secondary'));
     const row=line('',actions.children.length?actions:null);row.dataset.player=p.id;return row;
   }):[paragraph('无可见玩家')]);
   for(const row of $('visible').children){const p=other.find(x=>x.id===row.dataset.player);if(p)row.firstElementChild.textContent=name(p.id)+' · '+point(p.position);}
-  keyed('bodies',JSON.stringify([bodies.map(p=>[p.id,point(p.position),name(p.id)]),a.discover,actionPhase,commandBusy]),()=>bodies.length?bodies.map(p=>{
+  keyed('bodies',JSON.stringify([bodies.map(p=>[p.id,point(p.position),name(p.id)]),a.discover,a.report,commandBusy]),()=>bodies.length?bodies.map(p=>{
     const actions=document.createElement('div');actions.className='row';
     if(a.discover.includes(p.id))actions.append(btn('查证资格',()=>void action({type:'DISCOVER_BODY',bodyId:p.id}),commandBusy,'secondary'));
-    actions.append(btn('报告',()=>void action({type:'MEET',kind:'REPORT',bodyId:p.id}),!actionPhase||commandBusy));
-    return line(name(p.id)+' · '+point(p.position),actions);
+    if(a.report.includes(p.id))actions.append(btn('报告',()=>void action({type:'MEET',kind:'REPORT',bodyId:p.id}),commandBusy));
+    return line(name(p.id)+' · '+point(p.position),actions.children.length?actions:null);
   }):[paragraph('无可见盒子')]);
   const skillKey=JSON.stringify([actionPhase,nearby?.hall,r.self.role,r.self.promoted,r.sabotage?.bomb?.pending,r.sabotage?.cooldownMs===0,r.sabotage?.smokeMs>0]);
   keyed('skills',skillKey,()=>{const nodes=[];if(actionPhase){if(nearby?.hall)nodes.push(btn('紧急会议',()=>void action({type:'MEET',kind:'HALL'})));if(r.self.role==='IMPOSTOR'||r.self.promoted){nodes.push(btn('炸弹',()=>void action({type:'SABOTAGE',kind:'BOMB'}),r.sabotage?.cooldownMs!==0),btn('烟雾',()=>void action({type:'SABOTAGE',kind:'SMOKE'}),r.sabotage?.cooldownMs!==0));}}return nodes;});

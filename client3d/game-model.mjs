@@ -16,9 +16,9 @@ export function mobileHud(frame,{connected=false,now=0,receivedAt=0,busy=false,p
   if(s.nearby?.hall)add('meet','紧急会议',{type:'MEET',kind:'HALL'});
   for(const t of r.tasks??[])if(!t.completed&&s.nearby?.tasks?.includes(t.id))add('task:'+t.id,taskName(t.type),{type:'BEGIN_TASK',taskId:t.id},'task');
   if(r.self.role==='SOLDIER')for(const id of s.nearby?.bombs??[])add('defuse:'+id,'紧急任务 '+id,{type:'BEGIN_DEFUSE',point:id},'task');
-  for(const p of s.bodies??[])add('report:'+p.id,'报告 '+name(p.id),{type:'MEET',kind:'REPORT',bodyId:p.id});
+  for(const id of a.report)add('report:'+id,'报告 '+name(id),{type:'MEET',kind:'REPORT',bodyId:id});
   if(r.self.role==='IMPOSTOR'||r.self.promoted){
-   if(s.spatial.at>=r.self.readyAt)for(const p of s.spatial.others)add('eliminate:'+p.id,'淘汰 '+name(p.id),{type:'ELIMINATE',target:p.id});
+   for(const id of a.eliminate)add('eliminate:'+id,'淘汰 '+name(id),{type:'ELIMINATE',target:id});
    if(r.sabotage?.cooldownMs===0){add('bomb','紧急技能',{type:'SABOTAGE',kind:'BOMB'});add('smoke','烟雾',{type:'SABOTAGE',kind:'SMOKE'});}
   }
   for(const id of a.entry)add('entry:'+id,'进入 '+id,{type:'ENTER_PASSAGE',node:id});
