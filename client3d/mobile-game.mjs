@@ -1,6 +1,7 @@
 import {defineComponent,h,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue';
 import {mobileHud,resolveHudIntent,sceneFrame,sceneBindingMatches} from './game-model.mjs';
 import {TouchControls} from './touch-controls.mjs';
+import {KeyboardControls} from './keyboard-controls.mjs';
 import {CommunicationPanel} from './communication-panel.mjs';
 import {cameraAngle} from '../public/camera-rig.js';
 import {GameScene} from './game-scene.mjs';
@@ -26,14 +27,19 @@ export const MobileGame=defineComponent({
   let timer=null,lastGeneration=0,lastPhase='WAITING',communicationTrigger=null;
   const model=()=>mobileHud(view.value.frame,view.value.context);
   const liveModel=()=>{const x=read();return mobileHud(x.frame,x.context);};
-  const touch=new TouchControls({canMove:()=>!communicationOpen.value&&liveModel().canMove,move:(x,z)=>props.host.move(x,z),look:(dx,dy)=>{pitch.value=cameraAngle(0,pitch.value,dx,dy).pitch;props.host.turn(dx*.006);},stop:()=>props.host.stop(),stick:v=>stick.value=v});
-  function stop(){touch.cancel();}
+  const canMove=()=>!document.hidden&&!communicationOpen.value&&liveModel().canMove;
+  const touch=new TouchControls({canMove,move:(x,z)=>props.host.move(x,z),look:(dx,dy)=>{pitch.value=cameraAngle(0,pitch.value,dx,dy).pitch;props.host.turn(dx*.006);},stop:()=>props.host.stop(),stick:v=>stick.value=v});
+  const keyboard=new KeyboardControls({canMove:()=>!touch.active&&canMove(),move:(x,z)=>props.host.move(x,z),turn:delta=>props.host.turn(delta),stop:()=>props.host.stop(),stick:v=>stick.value=v});
+  const keyDown=e=>keyboard.down(e),keyUp=e=>keyboard.up(e);
+  const focusIn=e=>{if(e.target?.isContentEditable||e.target?.closest?.('input,textarea,select'))keyboard.cancel();};
+  function startTouch(kind,e){if(canMove()&&e.button<=0)keyboard.cancel();return touch.start(kind,e);}
+  function stop(){keyboard.cancel();touch.cancel();}
   function openCommunication(){if(communicationOpen.value)return;communicationTrigger=document.activeElement;stop();communicationOpen.value=true;}
   function closeCommunication(){communicationOpen.value=false;stop();const trigger=communicationTrigger;communicationTrigger=null;queueMicrotask(()=>{if(trigger?.isConnected)trigger.focus();});}
   function refresh(){
    const next=read(),m=mobileHud(next.frame,next.context);
    if(m.generation!==lastGeneration){lastGeneration=m.generation;pitch.value=0;sceneError.value='';communicationOpen.value=false;stop();}
-   else if((!m.canMove||communicationOpen.value)&&touch.active)stop();
+   else if((!m.canMove||communicationOpen.value)&&(touch.active||keyboard.active))stop();
    if(!m.fresh||m.phase!==lastPhase&&(m.phase==='MEETING'||m.phase==='ENDED')){communicationOpen.value=false;communicationTrigger=null;}
    lastPhase=m.phase;
    audio.observe(m,next.frame?.state?.spatial?.self?.position,next.context.now,{visible:!document.hidden});
@@ -45,8 +51,8 @@ export const MobileGame=defineComponent({
    if(msg){const epoch=audio.epoch,generation=live.frame.generation;stop();void Promise.resolve(props.host.dispatch(msg)).then(ok=>{if(!document.hidden)audio.acknowledge(msg,ok,liveModel(),generation,epoch);}).catch(()=>{});}
   }
   const hide=()=>{if(document.hidden){audio.silence();communicationOpen.value=false;stop();}};
-  onMounted(()=>{refresh();timer=setInterval(refresh,100);window.addEventListener('blur',stop);window.addEventListener('resize',stop);window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',hide);});
-  onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('blur',stop);window.removeEventListener('resize',stop);window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hide);audio.close();stop();});
+  onMounted(()=>{refresh();timer=setInterval(refresh,100);window.addEventListener('blur',stop);window.addEventListener('resize',stop);window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',hide);window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);document.addEventListener('focusin',focusIn);});
+  onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('blur',stop);window.removeEventListener('resize',stop);window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hide);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);document.removeEventListener('focusin',focusIn);audio.close();stop();});
   function renderScene(){
    const scene=props.scene,live=read(),fresh=mobileHud(live.frame,live.context).fresh;
    if(!fresh)return h('div',{class:'sg-scene-placeholder'},[h('strong','等待最新对局状态')]);
@@ -68,8 +74,8 @@ export const MobileGame=defineComponent({
      h('aside',{class:'sg-tasks'},[h('h2','个人任务'),...m.tasks.map(t=>h('div',{key:t.id,class:t.completed?'sg-done':''},(t.completed?'✓ ':'○ ')+t.label)),...m.inspection.map((x,i)=>h('p',{key:i},'私人查证：'+x.name+' · '+x.result))]),
      h('section',{class:'sg-stage'},[
       renderScene(),
-      h('div',{class:'sg-look','aria-label':'滑动视角',onPointerdown:e=>touch.start('look',e),onPointermove:e=>touch.drag('look',e),onPointerup:e=>touch.end('look',e),onPointercancel:e=>touch.end('look',e),onLostpointercapture:e=>touch.end('look',e)},m.canMove?'滑动视角':''),
-      h('div',{class:['sg-joystick',!m.canMove?'sg-inactive':''],'aria-label':'移动摇杆',onPointerdown:e=>touch.start('move',e),onPointermove:e=>touch.drag('move',e),onPointerup:e=>touch.end('move',e),onPointercancel:e=>touch.end('move',e),onLostpointercapture:e=>touch.end('move',e)},[h('span',{class:'sg-knob',style:{transform:'translate('+Math.round(stick.value.x*25)+'px,'+Math.round(-stick.value.z*25)+'px)'}},'移动')]),
+      h('div',{class:'sg-look','aria-label':'滑动视角',onPointerdown:e=>startTouch('look',e),onPointermove:e=>touch.drag('look',e),onPointerup:e=>touch.end('look',e),onPointercancel:e=>touch.end('look',e),onLostpointercapture:e=>touch.end('look',e)},m.canMove?[h('span','滑动视角'),h('span',{class:'sg-keyboard-hint'},'WASD / 方向键移动 · Q/E 转向')]:null),
+      h('div',{class:['sg-joystick',!m.canMove?'sg-inactive':''],'aria-label':'移动摇杆',onPointerdown:e=>startTouch('move',e),onPointermove:e=>touch.drag('move',e),onPointerup:e=>touch.end('move',e),onPointercancel:e=>touch.end('move',e),onLostpointercapture:e=>touch.end('move',e)},[h('span',{class:'sg-knob',style:{transform:'translate('+Math.round(stick.value.x*25)+'px,'+Math.round(-stick.value.z*25)+'px)'}},'移动')]),
       !m.fresh?h('div',{class:'sg-overlay'},'等待最新对局状态'):null,
       m.inside?h('div',{class:'sg-overlay'},'通道内，请选择可用出口'):null,
       !m.alive&&m.phase==='ACTION'?h('div',{class:'sg-overlay'},'已淘汰'):null
