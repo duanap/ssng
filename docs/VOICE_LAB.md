@@ -33,3 +33,7 @@ Browser voice policy is usable only while the current authenticated seat and gen
 ### 0.18.0-dev 语音故障隔离
 
 VoiceHub 关闭、策略同步异常或可选 worker 故障时，HTTP 服务撤销 voice 能力、释放资源，保留房间和 HTTP/NDJSON 游戏。已在途旧信令不得重新激活语音。语音不自动重启；重新启用需服务重启。此轮为实际 HTTP 加故障注入测试，未启动真实媒体 worker。
+
+## F11 麦克风协商中断修复
+
+采集返回已结束的音轨时拒绝创建发送连接；采集后立即监听 ended，协商中断时释放当前音轨、传输和消费者并发出 LEAVE。迟到的发送协商不能复活旧会话。仅在发送 producer 已建立且音轨仍存活时显示麦克风开启。实际 Node 22.16.0 对两种缺陷先复现再修复，语音控制器 8/8 通过；使用模拟 SFU/Device 和 EventTarget，不代表真实语音网络、设备验收通过。

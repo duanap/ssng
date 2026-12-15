@@ -18,7 +18,7 @@ export class VoiceClient {
   this.#call=call;this.#makeDevice=deviceFactory;this.#capture=capture;this.#sink=audioSink;this.#notify=notify;
  }
  get enabled(){return this.#enabled;}
- get microphone(){return !!this.#state?.microphone;}
+ get microphone(){const s=this.#state;return !!(s?.producer&&!s.producer.closed&&s.microphone?.getAudioTracks().some(t=>t.readyState!=="ended"));}
  #clear(state){
   if(!state)return;
   stopStream(state.microphone);state.microphone=null;
@@ -90,7 +90,7 @@ export class VoiceClient {
      await this.#request(s,"RESUME",{owner,id:info.id});
     }catch(err){if(s.consumers.get(owner)===entry)s.consumers.delete(owner);disposeConsumer(entry);throw err;}
    }
-   this.#notify(s.microphone?"麦克风已开启":"语音已连接");
+   this.#notify(this.microphone?"麦克风已开启":"语音已连接");
   }catch(err){await this.#abort(s,err);}finally{s.busy=false;}
  }
  async startMicrophone(){
@@ -102,9 +102,14 @@ export class VoiceClient {
    catch(err){this.#current(s);this.#notify("麦克风权限未授予");throw err;}
    this.#current(s);need(this.#policy.publish,"MICROPHONE_FORBIDDEN");
    const tracks=stream.getAudioTracks();need(tracks.length===1&&stream.getTracks().every(t=>t.kind==="audio"),"INVALID_MICROPHONE");
-   s.microphone=stream;await this.#join(s);need(s.device.canProduce("audio"),"AUDIO_UNSUPPORTED");
-   const send=await this.#transport(s,"send"),producer=await send.produce({track:tracks[0],stopTracks:false,codecOptions:{opusStereo:false,opusDtx:true,opusFec:true}});
-   try{this.#current(s);s.producer=producer;tracks[0].addEventListener?.("ended",()=>{if(this.#state===s&&s.microphone===stream)void this.disable();},{once:true});}
+   const track=tracks[0];need(track.readyState!=="ended","MICROPHONE_ENDED");
+   // Capture may end while JOIN/CONNECT/PRODUCE is still in flight.
+   s.microphone=stream;track.addEventListener?.("ended",()=>{if(this.#state===s&&s.microphone===stream)void this.#abort(s,Error("MICROPHONE_ENDED"));},{once:true});
+   await this.#join(s);need(s.device.canProduce("audio"),"AUDIO_UNSUPPORTED");
+   const send=await this.#transport(s,"send");
+   this.#current(s);need(track.readyState!=="ended","MICROPHONE_ENDED");
+   const producer=await send.produce({track,stopTracks:false,codecOptions:{opusStereo:false,opusDtx:true,opusFec:true}});
+   try{this.#current(s);need(track.readyState!=="ended","MICROPHONE_ENDED");s.producer=producer;}
    catch(err){closeResource(producer);throw err;}
    this.#notify("麦克风已开启");
   }catch(err){
