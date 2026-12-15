@@ -5,13 +5,23 @@ import {CommunicationPanel} from './communication-panel.mjs';
 import {cameraAngle} from '../public/camera-rig.js';
 import {GameScene} from './game-scene.mjs';
 import {TaskOverlay} from './task-overlay.mjs';
+import {GameAudio} from './game-audio.mjs';
 const sec=ms=>Math.max(0,Math.ceil(ms/1000));
 export const MobileGame=defineComponent({
  name:'SSNGMobileGame',
  props:{host:{type:Object,required:true},scene:{type:Object,default:null}},
  setup(props){
   const read=()=>props.host.read(),view=shallowRef(read()),pitch=ref(0),sceneError=ref(''),stick=ref({x:0,z:0});
-  const communicationOpen=ref(false);
+  const communicationOpen=ref(false),audioEnabled=ref(false),audioBusy=ref(false),audioMessage=ref('');
+  const audio=new GameAudio();
+  async function toggleAudio(){
+   if(audioBusy.value)return;
+   audioMessage.value='';
+   if(audioEnabled.value){audio.disable();audioEnabled.value=false;return;}
+   audioBusy.value=true;
+   try{audioEnabled.value=await audio.enable();if(!audioEnabled.value)audioMessage.value='此浏览器暂不能播放游戏音效';}
+   finally{audioBusy.value=false;}
+  }
   watch(()=>props.scene,()=>{sceneError.value='';});
   let timer=null,lastGeneration=0,lastPhase='WAITING',communicationTrigger=null;
   const model=()=>mobileHud(view.value.frame,view.value.context);
@@ -26,16 +36,17 @@ export const MobileGame=defineComponent({
    else if((!m.canMove||communicationOpen.value)&&touch.active)stop();
    if(!m.fresh||m.phase!==lastPhase&&(m.phase==='MEETING'||m.phase==='ENDED')){communicationOpen.value=false;communicationTrigger=null;}
    lastPhase=m.phase;
+   audio.observe(m,next.frame?.state?.spatial?.self?.position,next.context.now,{visible:!document.hidden});
    props.host.refreshScene?.();
    view.value=next;
   }
   function intent(request){
    const live=read(),msg=resolveHudIntent(live.frame,live.context,request);
-   if(msg){stop();void props.host.dispatch(msg);}
+   if(msg){const epoch=audio.epoch,generation=live.frame.generation;stop();void Promise.resolve(props.host.dispatch(msg)).then(ok=>{if(!document.hidden)audio.acknowledge(msg,ok,liveModel(),generation,epoch);}).catch(()=>{});}
   }
-  const hide=()=>{if(document.hidden){communicationOpen.value=false;stop();}};
+  const hide=()=>{if(document.hidden){audio.silence();communicationOpen.value=false;stop();}};
   onMounted(()=>{refresh();timer=setInterval(refresh,100);window.addEventListener('blur',stop);window.addEventListener('resize',stop);window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',hide);});
-  onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('blur',stop);window.removeEventListener('resize',stop);window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hide);stop();});
+  onBeforeUnmount(()=>{clearInterval(timer);window.removeEventListener('blur',stop);window.removeEventListener('resize',stop);window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hide);audio.close();stop();});
   function renderScene(){
    const scene=props.scene,live=read(),fresh=mobileHud(live.frame,live.context).fresh;
    if(!fresh)return h('div',{class:'sg-scene-placeholder'},[h('strong','等待最新对局状态')]);
@@ -63,7 +74,7 @@ export const MobileGame=defineComponent({
       m.inside?h('div',{class:'sg-overlay'},'通道内，请选择可用出口'):null,
       !m.alive&&m.phase==='ACTION'?h('div',{class:'sg-overlay'},'已淘汰'):null
      ]),
-     h('aside',{class:'sg-actions'},[h('h2','操作'),...controls.map(command),!controls.length?h('p','暂无可用操作'):null,m.fresh&&(sceneError.value||props.host.sceneStatus?.()==='ERROR')?b('重试场景加载',()=>{sceneError.value='';props.host.retryScene?.();}):null,...(m.fresh?view.value.monitor?.counts??[]:[]).map(x=>h('p',{key:x.id},x.id+'：'+x.count)),b('语音 / 文字 / 笔记',openCommunication,!m.fresh)])
+     h('aside',{class:'sg-actions'},[h('h2','操作'),...controls.map(command),!controls.length?h('p','暂无可用操作'):null,m.fresh&&(sceneError.value||props.host.sceneStatus?.()==='ERROR')?b('重试场景加载',()=>{sceneError.value='';props.host.retryScene?.();}):null,...(m.fresh?view.value.monitor?.counts??[]:[]).map(x=>h('p',{key:x.id},x.id+'：'+x.count)),b('语音 / 文字 / 笔记',openCommunication,!m.fresh),b(audioEnabled.value?'关闭音效':'开启音效',()=>void toggleAudio(),audioBusy.value),audioMessage.value?h('small',{role:'status'},audioMessage.value):null])
     ]),
     m.task?h('div',{class:'sg-modal',inert:communicationOpen.value},[h(TaskOverlay,{key:m.task.session.sessionId,active:m.task,generation:m.generation,disabled:!m.fresh||ctx.busy,at,onIntent:intent}),message()]):null,
     m.phase==='MEETING'?h('div',{class:'sg-modal',inert:communicationOpen.value},[h('section',{class:'sg-task-dialog'},[h('h2','会议'),h('p',m.meeting?(m.meeting.phase==='SPEECH'?'发言：'+m.meeting.speaker:'投票')+' · '+sec(m.meeting.remaining)+' 秒':'已淘汰'),h('div',{class:'sg-votes'},m.commands.filter(c=>c.group==='meeting').map(command)),m.meeting?.voted?h('p','已投票'):null,voice(),message(),b('语音 / 文字 / 笔记',openCommunication)])]):null,

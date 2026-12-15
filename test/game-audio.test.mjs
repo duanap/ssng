@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {GameAudio} from '../client3d/game-audio.mjs';
+const hud=(overrides={})=>({generation:1,phase:'ACTION',fresh:true,alive:true,inside:false,task:null,tasks:[{id:'own',completed:false}],...overrides});
+test('local cues follow fresh own movement, personal task completion, acknowledged skills and phase changes only',()=>{
+ const audio=new GameAudio(),heard=[];audio.play=name=>heard.push(name);
+ audio.observe(hud(),{x:0,z:0},0);
+ audio.observe(hud(),{x:.6,z:0},100);
+ audio.observe(hud(),{x:.6,z:0},200);
+ audio.observe(hud({tasks:[{id:'own',completed:true}]}),{x:.6,z:0},300);
+ audio.acknowledge({type:'SABOTAGE'},false,hud(),1,0);
+ audio.acknowledge({type:'SABOTAGE'},true,hud(),2,0);
+ audio.acknowledge({type:'SABOTAGE'},true,hud(),1,0);
+ audio.observe(hud({phase:'MEETING',tasks:[{id:'own',completed:true}]}),null,400);
+ audio.observe(hud({phase:'ENDED',tasks:[{id:'own',completed:true}]}),null,500);
+ audio.observe(hud({fresh:false}),null,600);
+ audio.observe(hud({generation:2,phase:'MEETING'}),null,700);
+ audio.observe(hud({generation:2,phase:'ENDED'}),null,800,{visible:false});
+ audio.observe(hud({generation:2,phase:'ENDED'}),null,900);
+ assert.deepEqual(heard,['step','task','skill','meeting','result']);
+});
+test('audio requires a user enable, schedules short local cues and closes or rejects stale activation',async()=>{
+ let created=0,played=0,closed=0,release;
+ const make=()=>{created++;const param={value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};return {state:'running',currentTime:1,destination:{},createGain:()=>({gain:{...param},connect(){},disconnect(){}}),createOscillator:()=>({frequency:{value:0},connect(){},disconnect(){},start(){played++;},stop(){}}),resume:()=>Promise.resolve(),close:()=>{closed++;return Promise.resolve();}};};
+ const audio=new GameAudio({createContext:make});audio.play('meeting');assert.equal(created,0);
+ assert.equal(await audio.enable(),true);audio.play('meeting');assert.equal(played,2);
+ audio.silence();assert.equal(audio.master.gain.value,0);audio.disable();audio.play('meeting');assert.equal(played,2);assert.equal(closed,1);
+ const pending=new GameAudio({createContext:()=>({...make(),resume:()=>new Promise(resolve=>{release=resolve;})})});const enabling=pending.enable();pending.close();release();assert.equal(await enabling,false);assert.equal(closed,2);
+ assert.equal(await new GameAudio({createContext:()=>{throw Error('unsupported');}}).enable(),false);
+});
